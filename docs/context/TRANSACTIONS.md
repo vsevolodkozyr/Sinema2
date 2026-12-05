@@ -77,3 +77,7 @@ Movie duration edits may invalidate existing intervals or historical display: co
 | booking/ticket | No ticket deletes (trigger), no deleting sales/history; only status transitions; never persist empty booking |
 
 All delete forms show confirmation and consequence (delete vs deactivate/cancel), server rechecks dependency and role inside appropriate transaction; handle race via FK error. No generic arbitrary table editor, destructive SQL lab scripts separate.
+
+### Milestone 1 movie edits and withdrawal
+
+The editor hashes the ordered movie fields, association values and language IDs/activation states to detect stale submissions. Each mutation rechecks this revision with the movie and its association rows locked. Scheduling changes must coordinate on these parent records before hall locks. For duration changes or language withdrawal, the editor discovers affected halls, locks them in ID order, then locks screenings and verifies their hall membership. Any screening history blocks duration changes. Cancellation uses a fresh database clock after acquiring the screening locks, cancels future Scheduled screenings, locks their bookings, cancels Pending bookings and invalidates their Reserved, Active and Used tickets in the same transaction. Paid bookings, ticket amounts, codes and issue/use timestamps survive. Removing a language from a movie preserves its ID for reactivation. Removing a whole movie deletes it only when none of its versions has any screening.

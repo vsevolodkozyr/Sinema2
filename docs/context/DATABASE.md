@@ -200,3 +200,31 @@ ORDER BY m.movie_id;
 ```
 
 Search for the exact title and the literal substring `50%_`. Combine its rating, one of its genres, equal release bounds and equal duration bounds. Expect the fixture once. Change a bound to exclude it, clear filters and check back navigation. For a dataset larger than 20 movies, check that adjacent pages retain filters and order. The fixture persists after a successful save. Restore the disposable copy from its pre-test snapshot for cleanup. If the browser loses the save response, check the list or query before retrying because duplicate movie titles are valid.
+
+## Milestone 1 editor and reference acceptance
+
+**Purpose and reason.** Verify the new application transactions, deployed FK/trigger behavior and admin screens on a disposable test copy. Use the existing admin and client accounts. Keep the pre-test snapshot for recovery. No database installation or migration is required.
+
+1. In Reference lists, add and rename an unused entry in each list and delete it through the confirmation. Verify duplicate labels fail and that an in-use entry shows its related-record count. Check that the client account cannot open either admin route.
+2. Create an unreferenced movie titled `M1 editor check`. Edit its title or description, duration, genres, countries and languages. Remove and reselect one language while another stays active. Compare its language ID before and after. Block the external directory requests, reload the editor and save an unrelated field. Confirm previously saved codes survive. Open two copies of the editor and save different changes; the stale copy should show a conflict and retain the draft. Remove this movie and confirm the movie and its associations disappear.
+3. On the disposable copy, choose an existing scheduled movie with a future screening and bookings. Use its actual title in the second query below. Capture the results before and after testing. Attempt a duration change and confirm the save fails. Withdraw the movie, then check future scheduled screenings, ticket states, snapshots and booking states. Past and already-terminal screenings retain their previous states. For a concurrency check, save from two admin sessions at once and verify only one differing edit commits from the same revision.
+
+**Read-only verification SQL.** The first query displays stored language IDs and their active flags. The second follows the normalized booking-to-screening relationship and includes screenings without tickets. Replace the sample title with the chosen fixture title and distinguish duplicate titles by movie ID.
+
+```sql
+SELECT m.movie_id, m.title, m.duration_minutes, ml.movie_language_id, ml.language_code, ml.is_active
+FROM movie m LEFT JOIN movie_language ml ON ml.movie_id=m.movie_id
+WHERE m.title='M1 editor check' ORDER BY m.movie_id, ml.movie_language_id;
+
+SELECT m.movie_id, ml.language_code, ml.is_active, s.showtime_id, s.starts_at,
+       s.status AS screening_state, b.booking_id, b.status AS booking_state,
+       t.ticket_id, t.status AS ticket_state, t.price, t.service_fee, t.issued_at, t.used_at, t.deactivated_at
+FROM movie m JOIN movie_language ml ON ml.movie_id=m.movie_id
+JOIN showtime s ON s.movie_language_id=ml.movie_language_id
+LEFT JOIN booking b ON b.showtime_id=s.showtime_id
+LEFT JOIN ticket t ON t.booking_id=b.booking_id
+WHERE m.title='Scheduled test movie'
+ORDER BY m.movie_id, s.showtime_id, b.booking_id, t.ticket_id;
+```
+
+**Impact, expected results and recovery.** The queries only read records. The UI operations change the chosen fixtures. Hard deletion removes the unreferenced movie, while withdrawal deactivates language versions, cancels future Scheduled screenings and Pending bookings, and invalidates tickets. Paid bookings and historical ticket values are retained. Cancellation is terminal. Restore the disposable snapshot to repeat the withdrawal test. Keep before/after results and admin screenshots for labs 1, 2 and 5.

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -216,7 +217,7 @@ function formSubmission(insertMovie) {
   ].map(name => ["@/components/ui/" + name, {}]));
   const { MovieForm } = load("src/features/movies/components/MovieForm.tsx", {
     ...deps, "./GenreSelect": {}, "lucide-react": {}, "@/lib/utils": {}, "react/jsx-runtime": jsxRuntime,
-    react: { useRef: current => ({ current }), useState: initial => [initial, () => {}] },
+    react: { useEffect: () => {}, useRef: current => ({ current }), useState: initial => [initial, () => {}] },
     "date-fns": { format: () => movie.releaseDate },
     "next/navigation": { useRouter: () => ({ replace: path => destinations.push(path) }) },
     "react-hook-form": { useForm: () => ({
@@ -290,4 +291,120 @@ test("admin list renders saved labels, inactive versions and links that preserve
   assert.match(empty, /The repertoire is empty/);
   const filtered = renderToStaticMarkup(await page({ searchParams: Promise.resolve({ min: "100" }) }));
   assert.match(filtered, /No movies match these filters/);
+});
+
+function editorFixture({ shows = [], fail = "", directory } = {}) {
+  const calls = [];
+  const languages = [
+    { movie_language_id: 11, language_code: "en-US", is_active: 1 },
+    { movie_language_id: 12, language_code: "uk", is_active: 0 },
+  ];
+  async function sql(statement, args) {
+    calls.push([statement, args]);
+    if (fail && statement.includes(fail)) throw Error("simulated failure");
+    if (statement.includes("FROM movie WHERE") && statement.startsWith("SELECT")) return [[{
+      title: movie.title, description: movie.description, duration_minutes: 100, age_rating_id: 2,
+      release_date: movie.releaseDate, poster_url: null, trailer_url: null,
+    }]];
+    if (statement.startsWith("SELECT movie_language_id")) return [languages];
+    if (statement.startsWith("SELECT genre_id")) return [[{ genre_id: 1 }]];
+    if (statement.startsWith("SELECT country_code")) return [[{ country_code: "UA" }]];
+    if (statement.startsWith("SELECT DISTINCT hall_id")) return [shows.map(s => ({ hall_id: s.hall_id }))];
+    if (statement.startsWith("SELECT showtime_id FROM showtime")) return [shows.filter(s => s.future && s.status === "Scheduled")];
+    if (statement.startsWith("SELECT showtime_id,")) return [shows];
+    if (statement.startsWith("SELECT booking_id")) return [[{ booking_id: 9 }]];
+    return [[]];
+  }
+  const connection = { execute: sql, query: sql, beginTransaction: async () => calls.push(["begin"]),
+    rollback: async () => calls.push(["rollback"]), commit: async () => calls.push(["commit"]),
+    release: () => calls.push(["release"]) };
+  const transaction = load("src/server/db/catalogue-transaction.ts", {
+    "server-only": {}, "./db": { db: { getConnection: async () => connection } }, "@/server/errors/AppError": errors,
+  });
+  const editor = load(movies + "movie.editor.ts", {
+    "server-only": {}, "node:crypto": { createHash }, "@/server/errors/AppError": errors,
+    "@/server/db/catalogue-transaction": transaction, "./movie.validation": validation,
+    "@/shared/movie-code-directory": { loadCodeDirectory: directory ?? (() => { throw Error("offline"); }) },
+  });
+  return { editor, calls };
+}
+
+test("edit retains legacy codes and reactivates existing version IDs during lookup outage", async () => {
+  const { editor, calls } = editorFixture();
+  const data = await editor.getMovieEditor(1);
+  assert.deepEqual(validation.validateMovie({ ...data.values, languageCodes: [] }, data.versions.map(v => ({ ...v, active: false }))).languageCodes, []);
+  await editor.editMovie(1, data.revision, { ...data.values, title: "New title", languageCodes: ["en-US", "uk"] });
+  assert.deepEqual(calls.find(([s]) => s.startsWith("UPDATE movie_language"))[1], [true, 12]);
+  assert.ok(!calls.some(([s]) => s.startsWith("INSERT INTO movie_language")));
+  await assert.rejects(editor.editMovie(1, data.revision, { ...data.values, countryCodes: ["US"] }), {code: "SERVICE_UNAVAILABLE"});
+});
+
+test("stale editor and scheduled duration changes cannot write", async () => {
+  const { editor, calls } = editorFixture({ shows: [{ showtime_id: 1, hall_id: 4, status: "Completed", future: 0 }] });
+  const data = await editor.getMovieEditor(1);
+  await assert.rejects(editor.removeMovie(1, "stale"), {code: "CONFLICT"});
+  await assert.rejects(editor.editMovie(1, data.revision, { ...data.values, durationMinutes: 130 }), {code: "RECORD_IN_USE"});
+  assert.ok(!calls.some(([s]) => /^(UPDATE|INSERT|DELETE)/.test(s)));
+});
+
+test("removal deletes only unreferenced movies and children in FK order", async () => {
+  const { editor, calls } = editorFixture();
+  const data = await editor.getMovieEditor(1);
+  assert.equal(await editor.removeMovie(1, data.revision), "deleted");
+  assert.deepEqual(calls.filter(([s]) => s.startsWith("DELETE")).map(([s]) => s.split(" ")[2]),
+    ["movie_language", "movie_country", "movie_genre", "movie"]);
+});
+
+test("withdrawal locks halls before screenings, cancels eligible shows and preserves historical bookings", async () => {
+  const shows = [
+    { showtime_id: 1, hall_id: 4, status: "Completed", future: 0 },
+    { showtime_id: 2, hall_id: 4, status: "Scheduled", future: 1 },
+    { showtime_id: 3, hall_id: 4, status: "Cancelled", future: 1 },
+  ];
+  const { editor, calls } = editorFixture({ shows });
+  const data = await editor.getMovieEditor(1);
+  assert.equal(await editor.removeMovie(1, data.revision), "withdrawn");
+  assert.ok(calls.findIndex(([s]) => s.startsWith("SELECT hall_id")) < calls.findIndex(([s]) => s.startsWith("SELECT showtime_id")));
+  assert.deepEqual(calls.find(([s]) => s.startsWith("UPDATE showtime"))[1], [[2]]);
+  assert.match(calls.find(([s]) => s.startsWith("UPDATE booking"))[0], /AND status='Pending'/);
+  assert.match(calls.find(([s]) => s.startsWith("UPDATE ticket"))[0], /deactivated_at=UTC_TIMESTAMP/);
+  assert.ok(!calls.some(([s]) => s.startsWith("DELETE")));
+  const late = editorFixture({ shows, fail: "UPDATE ticket" });
+  await assert.rejects(late.editor.removeMovie(1, data.revision), /simulated failure/);
+  assert.deepEqual(late.calls.slice(-2), [["rollback"], ["release"]]);
+});
+
+test("reference mutations use the server dependency count and validate their table and operation", async () => {
+  const original = { id: 3, label: "Standard", description: null, uses: 0 };
+  const statements = [];
+  const c = { execute: async (sql, args) => {
+    statements.push([sql,args]);
+    return [[{ ...original, uses: 2 }]];
+  }};
+  const references = load("src/server/modules/references/catalogue.ts", {
+    "server-only": {}, "@/server/db/db": {}, "@/server/errors/AppError": errors,
+    "@/server/db/catalogue-transaction": { catalogueTransaction: fn => fn(c) },
+    "@/server/modules/movies/movie.validation": validation,
+    "@/shared/contracts/catalogue-reference": load("src/shared/contracts/catalogue-reference.ts"),
+  });
+  for (const kind of ["genre","age_rating","screen_type","seat_type","ticket_category"]) {
+    await assert.rejects(references.changeReference(kind, { operation: "delete", original }), {code:"RECORD_IN_USE"});
+  }
+  await assert.rejects(references.changeReference("constructor", {operation:"delete",original}), {code:"BAD_REQUEST"});
+  await assert.rejects(references.changeReference("genre", {operation:"edit",original:{...original,label:"Old"},label:"New",description:""}), {code:"CONFLICT"});
+  assert.ok(!statements.some(([s]) => /^(DELETE|UPDATE)/.test(s)));
+  await references.changeReference("ticket_category", {operation:"add", label:" Junior ", description:"Under 16"});
+  assert.deepEqual(statements.at(-1)[1], ["Junior", "Under 16"]);
+});
+
+test("all editor and reference actions guard direct calls before accessing the catalogue", async () => {
+  for (const [role, code] of [[null, "UNAUTHENTICATED"], ["client", "FORBIDDEN"]]) {
+    const deps = { "@/server/modules/auth": guards(role), "@/server/errors/handleError": errorHandler, "next/cache": {} };
+    const editor = load("src/features/movies/movie-editor.actions.ts", { ...deps, "@/server/modules/movies/movie.editor": {} });
+    const references = load("src/features/movies/reference.actions.ts", { ...deps, "@/server/modules/references/catalogue": {} });
+    for (const result of await Promise.all([
+      editor.saveMovie(1, "", movie), editor.deleteMovie(1, ""),
+      references.saveReference("genre", { operation: "add", label: "Comedy", description: "" }),
+    ])) assert.equal(result.error.code, code);
+  }
 });

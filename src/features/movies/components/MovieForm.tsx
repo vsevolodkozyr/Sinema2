@@ -20,12 +20,13 @@ import { InputGroup, InputGroupInput } from "@/components/ui/input-group";
 import { Textarea } from "@/components/ui/textarea";
 import { Calendar as CalendarIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm, type Control } from "react-hook-form";
 import { useSWRConfig, type SWRResponse } from "swr";
 import type {
   CreateMovieInput,
   IAgeRating,
+  MovieEditorData,
 } from "@/server/modules/movies/movie.types";
 import { useMovieParams } from "../hooks/useMovieParams";
 import {
@@ -81,10 +82,14 @@ function CountryLanguageField({
   name,
   label,
   request,
+  saved = [],
+  required = true,
 }: {
   control: Control<MovieForm>;
   name: "countryCodes" | "languageCodes";
   label: "Countries" | "Languages";
+  saved?: string[];
+  required?: boolean;
   request: OptionsRequest<Record<string, { name: string; native: string }>>;
 }) {
   const anchor = useComboboxAnchor();
@@ -92,17 +97,17 @@ function CountryLanguageField({
   const entries = request.data;
   const codes = useMemo(() => {
     if (!entries) return [];
-    return Object.keys(entries).sort((a, b) =>
-      entries[a].name.localeCompare(entries[b].name, "en"),
+    return [...new Set([...Object.keys(entries), ...saved])].sort((a, b) =>
+      (entries[a]?.name ?? a).localeCompare(entries[b]?.name ?? b, "en"),
     );
-  }, [entries]);
+  }, [entries, saved]);
   const plural = label.toLowerCase();
 
   return (
     <Controller
       control={control}
       name={name}
-      rules={{ required: `Select at least one ${rule}.` }}
+      rules={{ required: required && `Select at least one ${rule}.` }}
       render={({ field, fieldState }) => (
         <FormField
           label={label}
@@ -161,7 +166,10 @@ function CountryLanguageField({
   );
 }
 
-export function MovieForm() {
+export function MovieForm({ initial, save = insertMovie }: {
+  initial?: MovieEditorData;
+  save?: typeof insertMovie;
+} = {}) {
   const router = useRouter();
   const submitting = useRef(false);
   const [created, setCreated] = useState(false);
@@ -176,12 +184,14 @@ export function MovieForm() {
   const {
     handleSubmit,
     register,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
     control,
     setError,
     clearErrors,
   } = useForm<MovieForm>({
-    defaultValues: {
+    defaultValues: initial ? {
+      ...initial.values, posterUrl: initial.values.posterUrl ?? "", trailerUrl: initial.values.trailerUrl ?? "",
+    } : {
       releaseDate: format(new Date(), "yyyy-MM-dd"),
       genreIds: [],
       ageRatingId: null,
@@ -191,6 +201,28 @@ export function MovieForm() {
       trailerUrl: "",
     },
   });
+
+  useEffect(() => {
+    if (!initial || !isDirty || created) return;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+    function confirmLink(event: MouseEvent) {
+      const link = event.target instanceof Element && event.target.closest("a[href]");
+      if (link && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+          !window.confirm("Leave this page and discard your unsaved movie changes?")) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }
+    window.addEventListener("beforeunload", warn);
+    document.addEventListener("click", confirmLink, true);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("click", confirmLink, true);
+    };
+  }, [created, initial, isDirty]);
 
   const onSubmit = async (values: MovieForm) => {
     if (submitting.current || created) return;
@@ -211,9 +243,11 @@ export function MovieForm() {
       trailerUrl: values.trailerUrl || null,
     };
 
+    if (initial?.values.languageCodes.some(code => !movie.languageCodes.includes(code)) &&
+        !window.confirm("Removing language versions cancels their future scheduled screenings and invalidates their tickets. Save these changes?")) return;
     submitting.current = true;
     try {
-      const result = await insertMovie(movie);
+      const result = await save(movie);
       if (!result.ok) {
         for (const field of Object.keys(movie) as (keyof CreateMovieInput)[]) {
           const message = result.error.fieldErrors?.[field];
@@ -226,7 +260,7 @@ export function MovieForm() {
         return;
       }
       setCreated(true);
-      toast.add({ type: "success", title: "Movie created." });
+      toast.add({ type: "success", title: initial ? "Movie updated." : "Movie created." });
       void mutate(key => Array.isArray(key) && key[0] === "movie-cards", undefined, { revalidate: true })
         .catch(() => undefined);
       router.replace("/admin/movies");
@@ -249,7 +283,7 @@ export function MovieForm() {
         id="movie-form-title"
         className="font-manrope text-3xl font-bold sm:typo-display-s"
       >
-        Add a movie
+        {initial ? "Edit movie" : "Add a movie"}
       </h1>
 
       <FieldSet disabled={isSubmitting || created} className="grid min-w-0 items-start gap-x-6 gap-y-3 md:grid-cols-[2fr_1.5fr_1fr]">
@@ -452,14 +486,20 @@ export function MovieForm() {
           control={control}
           name="countryCodes"
           label="Countries"
+          saved={initial?.values.countryCodes}
           request={countries}
         />
         <CountryLanguageField
           control={control}
           name="languageCodes"
           label="Languages"
+          required={!initial?.versions.length || initial.versions.some(v => v.active)}
+          saved={initial?.versions.map(v => v.code)}
           request={languages}
         />
+        {initial?.versions.some(v => !v.active) && <p className="text-sm text-neutral-300 sm:col-span-2">
+          Previously inactive versions (select to reactivate): {initial.versions.filter(v => !v.active).map(v => languages.data?.[v.code]?.name ?? v.code).join(", ")}
+        </p>}
       </FieldSet>
 
       <FieldSet disabled={isSubmitting || created} className="grid min-w-0 items-start gap-x-6 gap-y-3 sm:grid-cols-2">
@@ -498,9 +538,9 @@ export function MovieForm() {
           type="submit"
           size="xl-2"
           className="w-full sm:w-auto sm:min-w-40"
-          disabled={isSubmitting || created || !data || missingOptions || !countries.data || !languages.data}
+          disabled={isSubmitting || created || !data || missingOptions || (!initial && (!countries.data || !languages.data))}
         >
-          {created ? "Movie created" : isSubmitting ? "Saving…" : "Create movie"}
+          {created ? "Saved" : isSubmitting ? "Saving…" : initial ? "Save changes" : "Create movie"}
         </Button>
       </div>
     </form>

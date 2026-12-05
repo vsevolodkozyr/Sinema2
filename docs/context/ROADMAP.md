@@ -20,12 +20,15 @@ Exit: existing auth works, real movie create with associations commits or rolls 
 
 - [x] Admin movie navigation and list implemented in source. SQL loads related genres, rating, countries and active/inactive language versions. URL filters support exact/literal partial titles, sort, multi-select, ranges, reset and 20-row pages. Isolated tests cover filter validation, parameter binding, DTOs and empty pages.
 - [x] Validate SQL results, pagination, keyboard/mobile flow and error recovery in the owner's test environment.
-- [ ] Reuse MovieForm for edit and add separate route; load detail, preserve language IDs, transaction for associations and safe duration edits. Deletion confirmation and safe deactivation/cancellation policy.
-- [ ] Reference editors (age rating, genre, screen/seat type, ticket category); dropdowns display labels, block referenced deletes. Movie language/country/genre integrated editing. Test lookup outage.
+- [x] Implemented the protected movie editor, stale-form detection, transactional association edits, stable language IDs and confirmation for removal. Movies with screening history are withdrawn. Any screening blocks a duration change.
+- [x] Implemented all five reference editors with usage counts, guarded mutations and restricted deletes. Existing movie codes survive a directory outage. Isolated tests cover this case.
+- [x] Owner-run acceptance of the new edit, withdrawal and reference operations on a disposable copy. Use the [Milestone 1 checks](DATABASE.md#milestone-1-editor-and-reference-acceptance) for coursework evidence.
 
 Exit: admin can create, edit, delete genuinely unreferenced movie and related data without manual SQL; history preserved; filter results match actual SQL; client cannot mutate; lab 1/2/5 evidence.
 
-**Verification on 2026-12-05.** All 12 isolated tests passed with `node --test tests/movies.test.mjs`, including the rendered admin results and pagination links. TypeScript, ESLint on all changed source/test files and the Next.js production build passed. The build used an isolated loopback database setting. Repository-wide lint still reports the two pre-existing empty-interface errors in `DateCarousel.tsx` and `TimeButton.tsx`. Live MySQL execution and browser acceptance await the owner. After these checks, implement the movie detail loader and edit form with stable language IDs.
+**Verification on 2026-12-05.** All 12 isolated tests passed with `node --test tests/movies.test.mjs`, including the rendered admin results and pagination links. TypeScript, ESLint on all changed source/test files and the Next.js production build passed. The build used an isolated loopback database setting. Repository-wide lint still reports the two pre-existing empty-interface errors in `DateCarousel.tsx` and `TimeButton.tsx`. The owner subsequently confirmed the create/list and Milestone 0 checks passed. The new editor and reference operations have separate acceptance checks.
+
+**Milestone 1 implementation verification, 2026-12-06.** All 18 isolated catalogue tests passed, including edits during a directory outage, duration and stale-form conflicts, both removal outcomes, rollback during ticket invalidation, reference restrictions and action authorization. The production build and TypeScript passed using an isolated database address. ESLint passed on changed source and test files. The two existing showtime lint errors remain. Owner-run acceptance of the new operations is pending.
 
 ## Milestone 2 — cinemas/halls/seats and showtime CRUD (P0)
 

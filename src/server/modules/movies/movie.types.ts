@@ -95,3 +95,10 @@ export interface AdminMovieRow extends IMovieCardRaw {
   languages: { code: string; active: number | boolean }[] | string;
   countries: string[] | string;
 }
+
+export interface MovieEditorData {
+  id: number;
+  values: CreateMovieInput;
+  versions: { id: number; code: string; active: boolean }[];
+  revision: string;
+}

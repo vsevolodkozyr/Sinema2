@@ -53,7 +53,7 @@ export default async function MoviesPage({ searchParams }: { searchParams: Promi
             {result.movies.map(movie => <li key={movie.id} className="flex gap-4 py-4 sm:items-center sm:gap-6">
               <div className="aspect-[2/3] w-14 shrink-0 self-start overflow-hidden rounded-sm sm:w-16"><MoviePoster src={movie.posterUrl} title={movie.title} /></div>
               <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[3fr_2fr] sm:items-center sm:gap-6">
-                <div className="min-w-0"><h2 className="break-words font-manrope text-xl font-semibold">{movie.title}</h2>
+                <div className="min-w-0"><h2 className="break-words font-manrope text-xl font-semibold"><Link className="underline decoration-neutral-600 underline-offset-4 hover:decoration-primary-400" href={`/admin/movies/${movie.id}/edit`}>{movie.title}</Link></h2>
                   <p className="text-sm text-neutral-200"><time dateTime={movie.releaseDate}>{movie.releaseDate}</time> · {movie.duration} min · {movie.ageRating}</p>
                   <p className="mt-1 text-sm">{movie.genres.join(", ") || "No genres"}</p>
                 </div>

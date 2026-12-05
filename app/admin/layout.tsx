@@ -21,6 +21,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <nav aria-label="Administration" className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-4 sm:px-8">
           <Link className="mr-auto font-manrope text-xl font-bold tracking-tight" href="/admin">Sinema <span className="text-primary-400">Admin</span></Link>
           <Link href="/admin/movies" className="hover:underline">Movies</Link>
+          <Link href="/admin/references" className="hover:underline">Reference lists</Link>
           <Link href="/" className="text-neutral-200 hover:underline">Cinema site</Link>
         </nav>
       </header>

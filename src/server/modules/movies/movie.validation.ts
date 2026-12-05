@@ -1,5 +1,5 @@
 import { AppError } from "@/server/errors/AppError";
-import type { CreateMovieInput } from "./movie.types";
+import type { CreateMovieInput, MovieEditorData } from "./movie.types";
 
 export function isMovieDate(value: string) {
   if (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return false;
@@ -11,10 +11,11 @@ export function isCatalogueId(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value > 0 && value <= 0xffffffff;
 }
 
-export function validateMovie(input: unknown): CreateMovieInput {
+export function validateMovie(input: unknown, versions: MovieEditorData["versions"] = []): CreateMovieInput {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new AppError("VALIDATION_ERROR", "Enter the movie details.");
   }
+  const savedLanguages = versions.map(v => v.code);
   const values = input as Record<string, unknown>;
   const errors: Partial<Record<keyof CreateMovieInput, string>> = {};
   const title = typeof values.title === "string" ? values.title.trim() : "";
@@ -38,13 +39,14 @@ export function validateMovie(input: unknown): CreateMovieInput {
   function codes(key: "languageCodes" | "countryCodes") {
     const raw = values[key];
     const language = key === "languageCodes";
+    if (language && Array.isArray(raw) && !raw.length && versions.length && versions.every(v => !v.active)) return [];
     const pattern = language ? /^[a-z]{2,3}$/i : /^[a-z]{2}$/i;
     if (!Array.isArray(raw) || !raw.length ||
-        !Array.from(raw).every(code => typeof code === "string" && pattern.test(code.trim()))) {
+        !Array.from(raw).every(code => typeof code === "string" && ((language && savedLanguages.includes(code)) || pattern.test(code.trim())))) {
       errors[key] = language ? "Select valid languages." : "Select valid countries.";
       return [];
     }
-    return [...new Set<string>(raw.map(code => language ? code.trim().toLowerCase() : code.trim().toUpperCase()))];
+    return [...new Set<string>(raw.map(code => language ? (savedLanguages.includes(code) ? code : code.trim().toLowerCase()) : code.trim().toUpperCase()))];
   }
 
   function mediaUrl(key: "posterUrl" | "trailerUrl") {
