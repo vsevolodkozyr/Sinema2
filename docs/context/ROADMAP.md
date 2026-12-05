@@ -1,0 +1,126 @@
+# Remaining development plan and acceptance tests
+
+Baseline `admin` / `af70eb9` 2026-12-05. Status labels: `[x]` source present or user confirmed; not proof of runtime testing. `[ ]` missing or unverified. Re-check actual working branch before beginning a task. Priorities are recommended, not an instruction to complete everything in one session.
+
+## Milestone 0 — preserve foundation, close known integration gaps (P0)
+
+- [x] Complete domain schema (17 domain definitions in uploaded schema, six commented and eleven active; user confirms full database already built).
+- [x] Integrity procedure and seven triggers defined in owner-uploaded `sinema_integrity.sql`; verify installed versions read-only.
+- [x] Better Auth config, connected sign-up/sign-in, serial IDs, client/admin guards.
+- [x] Protected admin layout and initial movie create form + transaction.
+- [ ] Read-only live DDL verification; record actual user/account/session/verification columns and booking FK, case and collation, check installed triggers; document clean bootstrap if requested, no destructive rerun.
+- [ ] Fix `insertMovie` success/error Result and form toast bug; validate input shape, bounds, references, codes; regression tests. Confirm failed submit does not show success.
+- [ ] Confirm UTC session and driver settings and strict mode, serial ID handling, auth cookies/login/logout and role tests. Reuse shared error mapping. Fix DTO nullable/date/numeric mismatches where affected.
+
+Exit: existing auth works, real movie create with associations commits or rolls back, correct error shown, schema reconciled/documented or exact blockers listed. No redesign or unnecessary migration.
+
+## Milestone 1 — admin movie CRUD & reusable admin shell (P0)
+
+- [ ] Navigation/layout; movie list with actual related data, full/partial search, sort title/release, genre/rating lists, release and duration ranges, pagination, reset.
+- [ ] Reuse MovieForm for edit and add separate route; load detail, preserve language IDs, transaction for associations and safe duration edits. Deletion confirmation and safe deactivation/cancellation policy.
+- [ ] Reference editors (age rating, genre, screen/seat type, ticket category); dropdowns display labels, block referenced deletes. Movie language/country/genre integrated editing. Test lookup outage.
+
+Exit: admin can create, edit, delete genuinely unreferenced movie and related data without manual SQL; history preserved; filter results match actual SQL; client cannot mutate; lab 1/2/5 evidence.
+
+## Milestone 2 — cinemas/halls/seats and showtime CRUD (P0)
+
+- [ ] Cinema, hall list/editor, valid timezone, active flags, restricted deletes. Seat layout row-based editor and active/type configuration; derived capacity and dependencies.
+- [ ] Showtime repository/service/types/DTO/actions. Search/title sort/start-price filters with compound criteria. Create/edit form with dependent dropdowns, local time conversion, derived end, conflict validation under hall lock. Handle terminal status and any-ticket immutability.
+- [ ] Showtime tariff matrix, exact decimals, price+fee, missing tariff handling; create/update under showtime lock, preserve snapshots. Cancellation and parent deactivation transaction protocols implemented before enabling destructive controls.
+- [ ] Test simultaneous overlapping creates, different halls, touching intervals, duration edits, cross-midnight, DST, inactive parents, no price, FK restrictions.
+
+Exit: administrator can manage actual cinema schedule and pricing entirely from app. Valid future screenings with selectable seats, no overlap, no history deletion.
+
+## Milestone 3 — public catalogue and discovery (P0)
+
+- [ ] Complete `/movies`, reuse movie list query or public wrapper with allowed visibility. Home real collections, not release-only “Now Playing” policy unless owner chooses otherwise.
+- [ ] Dynamic movie detail by ID, related genres/countries/languages, actual trailer/poster fallback; remove fabricated cast/favorites; purchase CTA.
+- [ ] Real date selector and showtime cards, combined filters (genre/rating/date/cinema/screen/language/price); eligible vs sold-out/unpriced; selected showtime ID carried through URL; loading/empty/error states.
+
+Exit: customer discovers newly created movie and actual screening with correct local time, starting price and available seats.
+
+## Milestone 4 — booking and payment core (P0, hardest)
+
+- [ ] Single-connection transaction helper / lock protocol; implement current-read availability query and seat tariff query. Real controlled SeatsGrid. Category per seat and precise total preview.
+- [ ] Server-side createBooking using requireClient, actual user FK, hall membership, active parents/seats, availability, tariffs; all-or-nothing. Quote mismatch and seat conflict results. Retry/lost response policy.
+- [ ] Pending booking page with server deadline, cancel and cleanup operations; expiry-aware reads even without cleanup job; refresh/resume.
+- [ ] Simulated payment, idempotent Paid result, ticket activation code/timestamp in transaction; no card fields. Confirmation UI after commit. Cancellation/expiry/payment concurrency tests.
+
+Exit: two clients racing for one seat cannot both succeed, no partial writes, one payment issues one code per seat, expired reservation frees seats and cannot pay. Confirm no hardcoded totals or static seat state.
+
+## Milestone 5 — account, documents and admission (P0 required)
+
+- [ ] Account profile, own booking and ticket history/detail; authorized resume/cancel; server owner checks; admin operational booking search by number/email and ticket exact code.
+- [ ] Ticket verification and atomic Active→Used; rejected repeated code; explicit admission policy. Real QR generation and printable PDF with all KT1 fields; authorized downloads, error retry.
+- [ ] Booking confirmation mail post-commit, configured safe dev transport; distinguish actual delivered vs preview. Failure not rollback.
+
+Exit: client can access purchased tickets on reload, no other user's data, PDF QR decodes, admin verifies one-time admission, history preserved.
+
+## Milestone 6 — analytics and coursework reports (P0)
+
+- [ ] Shared period semantics, four SQL queries (revenue, occupancy, popularity, categories), zero-sales and zero-capacity handling, exact sums.
+- [ ] Reports admin table and optional charts, period validation and loading/error/empty states, printable revenue PDF with totals; same reporting service.
+- [ ] Compare results with manually calculated fixtures; prevent multi-genre join fanout; check date boundary and weighted vs arithmetic average.
+
+Exit: four statistics and both PDF document types functional; real sales drive reports.
+
+## Milestone 7 — verification, report and defense (P0)
+
+- [ ] Integration test schema fixtures (no production DB), test runner and actual concurrent connections. Browser smoke flows and responsive accessibility.
+- [ ] Run lint/typecheck/build/test, note environment blockers. Verify fresh install documentation without executing old migration on existing DB.
+- [ ] Lab #1/2/5 evidence, lab #3 19 query categories plus all required statistics, lab #4 16 tasks isolated. Final coursework physical DDL, actual screenshots, at least five nontrivial SQL queries including reports, actual documents. Update progress and decisions.
+
+## Acceptance test matrix (minimum)
+
+| Test | Expected |
+|---|---|
+| Admin movie insert invalid FK, duplicate association or invalid code | rollback base and related rows; no false success toast |
+| Valid movie insert then reload | actual DB record and related values persist |
+| Edit language with dependent screening | ID preserved, no orphan; remove via deactivation/cancel policy |
+| Movie duration 0/601, blank title, invalid date, oversized URL | field error, no write |
+| External lookup outage | existing codes survive, no accidental empty association save |
+| Client invokes admin action directly | FORBIDDEN; DB unchanged |
+| Guest calls reservation | UNAUTHENTICATED; no rows |
+| Admin calls client-only booking | FORBIDDEN per existing requireClient |
+| Client guesses another user's booking/ticket/PDF ID | forbidden/not found, no private data |
+| 2 concurrent overlapping showtimes same hall | one succeeds, other conflict |
+| touching intervals or different halls | allowed if all other rules valid |
+| edit identifying field after cancelled ticket exists | RECORD_IN_USE; trigger respected |
+| deactivation with blocking tickets | rejected or explicit allowed cancellation protocol; no stranded tickets |
+| 2 concurrent bookings same screening/seat | exactly one blocking ticket, no orphan/empty booking |
+| same physical seat different showtime | allowed if both valid |
+| request mixes free + conflicting seats | entire transaction rollback; UI preserves unaffected choices |
+| duplicate seat ID / cross-hall / inactive / missing tariff / zero tickets | rejected before commit |
+| price changes before reservation | PRICE_CHANGED, re-confirm; zero tariff distinct from absent |
+| price changes after reservation | ticket snapshot unchanged |
+| exact expiry boundary / closed browser | no payment, no blocking seat after deadline |
+| payment vs expiry concurrently | one valid terminal outcome, no inconsistent tickets |
+| payment vs cancel/showtime cancellation | serialized, valid outcome, no resurrected tickets |
+| payment duplicate/lost response | same booking/ticket codes, no duplicate issue |
+| ticket issue collision or partial update failure | rollback entire payment, no inconsistent Paid/Reserved |
+| 2 simultaneous admissions | exactly one Used transition |
+| code missing/Reserved/Cancelled/Used | reject admission; no history mutation |
+| deletion of referenced lookup/hall/seat/movie/showtime | meaningful conflict or correct safe deactivation |
+| Paid booking after screening cancelled | remains Paid (trigger); tickets invalidated, excluded from valid sales report |
+| multiple genres/countries, duplicate movie titles | no duplicate results/revenue; group by ID |
+| no sold tickets but valid screening | occupancy 0 for positive capacity, shown |
+| zero active seats | explicit undefined/invalid occupancy, no divide by zero |
+| unequal screening capacity | popularity arithmetic average of screening occupancies |
+| period start/end including same day, timezone/DST | exact half-open range, no off-by-one |
+| ticket PDF or mail fails after payment | Paid and codes persist; retry without charge |
+| search literal wildcard, bad sort, numeric range 0, filter combination | safe parameterized result, stable sorting, reset/pagination |
+| keyboard, mobile, loading, no results, error | accessible, understandable, no fake data |
+
+## Decisions to confirm if relevant
+
+- Current live auth schema and signedness/FK mappings, installed trigger versions, consolidated bootstrap. Do not guess or recreate.
+- TTL (suggested 10 minutes) and whether deadline capped at screening start; changing config for pending reservations.
+- Currency display (legacy seed USD, no column), cross-cinema report date timezone policy, DST ambiguous input resolution.
+- Public catalogue visibility and advance sales policy; exact bookability definition; admission time window and Completed status timing.
+- Cancelled showtime inclusion in reporting count (recommend exclude); historical capacity/labels preservation (restrict changes or approved snapshots). No real refunds.
+- Whether to add idempotency key storage for reservation creation, mail delivery status/outbox, or arbitrary hall geometry. All are optional schema extensions, not silently required by KT1.
+- Choice of PDF/QR/mail/test packages; preserve stack and inspect installed versions. No package upgrades unrelated to task.
+
+## Codex task template
+
+"Read AGENTS.md and relevant context documents. Work on milestone X / feature Y only. Inspect current source and live schema where available. Keep existing database and Better Auth. Implement SQL/service/action/DTO and UI states, enforce transaction/authorization, test success/error/concurrency as relevant. Report changed files, behavior, commands and results, remaining risks; update roadmap only for verified completion. Do not run destructive migrations or alter unrelated features."
