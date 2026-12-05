@@ -1,16 +1,15 @@
 "use client";
 
 import useSWR from "swr";
-import { getMovieParams } from "../movie.actions";
-import { fetcher } from "@/lib/fetcher";
+import { loadCodeDirectory } from "@/shared/movie-code-directory";
 
 export function useGetCountries() {
   return useSWR(["movie-countries"], () =>
-    fetcher("https://cdn.jsdelivr.net/npm/countries-list/countries.min.json"),
+    loadCodeDirectory("countries"),
   );
 }
 export function useGetLanguages() {
   return useSWR(["movie-languages"], () =>
-    fetcher("https://cdn.jsdelivr.net/npm/countries-list/languages.min.json"),
+    loadCodeDirectory("languages"),
   );
 }

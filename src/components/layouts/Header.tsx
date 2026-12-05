@@ -26,7 +26,6 @@ const nav = [
 
 export function Header() {
   const { user, isPending, error, refetch } = useAuth();
-  console.log(user);
 
   return (
     <header className="w-full shrink-0 fixed pt-6 z-100">
@@ -36,6 +35,7 @@ export function Header() {
             <Logo className="sm:[&>*:last-child]:block [&>*:last-child]:hidden" />
             <div className="lg:block hidden">
               <ul className="flex gap-4">
+                {user?.role === "admin" && <li><Button size="xl" variant="text" color="base" render={<Link href="/admin" />}>Admin</Button></li>}
                 {nav.map(({ href, name }) => {
                   return (
                     <li key={href}>
@@ -76,7 +76,7 @@ export function Header() {
                   </Button>
                 )}
 
-                {!isPending && !error && (user ? <IsUser /> : <NoUser />)}
+                {!isPending && !error && (user ? <IsUser name={user.name} /> : <NoUser />)}
                 <div className="lg:hidden">
                   <Drawer showSwipeHandle>
                     <DrawerTrigger
@@ -103,6 +103,7 @@ export function Header() {
                       <div className="p-4">
                         {
                           <ul className="flex flex-col items-center gap-4">
+                            {user?.role === "admin" && <li><Link href="/admin">Admin</Link></li>}
                             {nav.map(({ href, name }) => {
                               return (
                                 <li key={href}>
@@ -180,7 +181,7 @@ function NoUser() {
   );
 }
 
-function IsUser() {
+function IsUser({ name }: { name: string }) {
   const router = useRouter();
 
   const handleLogout = async () => {
@@ -200,7 +201,7 @@ function IsUser() {
         <AvatarFallback>CN</AvatarFallback>
       </Avatar>
       <p className="truncate typo-button-l font-normal shrink min-w-0 hidden sm:block">
-        Seva UserSeva UserSeva UserSeva UserSeva UserSeva UserSeva User
+        {name}
       </p>
 
       <Button

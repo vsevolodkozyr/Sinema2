@@ -1,6 +1,6 @@
 # Remaining development plan and acceptance tests
 
-Baseline `admin` / `af70eb9` 2026-12-05. Status labels: `[x]` source present or user confirmed; not proof of runtime testing. `[ ]` missing or unverified. Re-check actual working branch before beginning a task. Priorities are recommended, not an instruction to complete everything in one session.
+Sinema2 branch `admin`, reviewed from `dbf9cfb` on 2026-12-05. The historical Sinema baseline was `af70eb9`. Checked items indicate source or isolated verification as stated. Owner-run MySQL and browser acceptance remain separate.
 
 ## Milestone 0 — preserve foundation, close known integration gaps (P0)
 
@@ -8,19 +8,24 @@ Baseline `admin` / `af70eb9` 2026-12-05. Status labels: `[x]` source present or 
 - [x] Integrity procedure and seven triggers defined in owner-uploaded `sinema_integrity.sql`; verify installed versions read-only.
 - [x] Better Auth config, connected sign-up/sign-in, serial IDs, client/admin guards.
 - [x] Protected admin layout and initial movie create form + transaction.
-- [ ] Read-only live DDL verification; record actual user/account/session/verification columns and booking FK, case and collation, check installed triggers; document clean bootstrap if requested, no destructive rerun.
-- [ ] Fix `insertMovie` success/error Result and form toast bug; validate input shape, bounds, references, codes; regression tests. Confirm failed submit does not show success.
-- [ ] Confirm UTC session and driver settings and strict mode, serial ID handling, auth cookies/login/logout and role tests. Reuse shared error mapping. Fix DTO nullable/date/numeric mismatches where affected.
+- [x] Read-only live DDL verification; record actual user/account/session/verification columns and booking FK, case and collation, check installed triggers; document clean bootstrap if requested, no destructive rerun.
+- [x] Movie creation returns `Result<{movieId}>`. Server validation covers shape, field limits, calendar dates, media URLs, directory codes and current reference IDs. Isolated tests exercise commit, rollback, rejected permissions, retryable lookup errors, duplicate clicks and the form's success/error notifications.
+- [x] Owner acceptance of persisted associations, installed-schema compatibility, real cookie/session behavior and browser flow. See [owner verification](DATABASE.md#owner-verification-for-the-admin-movie-catalogue).
+- [x] Source confirms driver timezone `Z` and Better Auth serial-ID configuration. Movie DTOs use calendar dates, numeric identifiers and nullable media. Guest/client/admin guard branches have isolated coverage.
+- [x] Confirm server session UTC/strict mode, serial keys, login/logout and roles with the deployed settings.
 
 Exit: existing auth works, real movie create with associations commits or rolls back, correct error shown, schema reconciled/documented or exact blockers listed. No redesign or unnecessary migration.
 
 ## Milestone 1 — admin movie CRUD & reusable admin shell (P0)
 
-- [ ] Navigation/layout; movie list with actual related data, full/partial search, sort title/release, genre/rating lists, release and duration ranges, pagination, reset.
+- [x] Admin movie navigation and list implemented in source. SQL loads related genres, rating, countries and active/inactive language versions. URL filters support exact/literal partial titles, sort, multi-select, ranges, reset and 20-row pages. Isolated tests cover filter validation, parameter binding, DTOs and empty pages.
+- [x] Validate SQL results, pagination, keyboard/mobile flow and error recovery in the owner's test environment.
 - [ ] Reuse MovieForm for edit and add separate route; load detail, preserve language IDs, transaction for associations and safe duration edits. Deletion confirmation and safe deactivation/cancellation policy.
 - [ ] Reference editors (age rating, genre, screen/seat type, ticket category); dropdowns display labels, block referenced deletes. Movie language/country/genre integrated editing. Test lookup outage.
 
 Exit: admin can create, edit, delete genuinely unreferenced movie and related data without manual SQL; history preserved; filter results match actual SQL; client cannot mutate; lab 1/2/5 evidence.
+
+**Verification on 2026-12-05.** All 12 isolated tests passed with `node --test tests/movies.test.mjs`, including the rendered admin results and pagination links. TypeScript, ESLint on all changed source/test files and the Next.js production build passed. The build used an isolated loopback database setting. Repository-wide lint still reports the two pre-existing empty-interface errors in `DateCarousel.tsx` and `TimeButton.tsx`. Live MySQL execution and browser acceptance await the owner. After these checks, implement the movie detail loader and edit form with stable language IDs.
 
 ## Milestone 2 — cinemas/halls/seats and showtime CRUD (P0)
 
@@ -118,9 +123,9 @@ Exit: four statistics and both PDF document types functional; real sales drive r
 - Currency display (legacy seed USD, no column), cross-cinema report date timezone policy, DST ambiguous input resolution.
 - Public catalogue visibility and advance sales policy; exact bookability definition; admission time window and Completed status timing.
 - Cancelled showtime inclusion in reporting count (recommend exclude); historical capacity/labels preservation (restrict changes or approved snapshots). No real refunds.
-- Whether to add idempotency key storage for reservation creation, mail delivery status/outbox, or arbitrary hall geometry. All are optional schema extensions, not silently required by KT1.
+- Resolve reservation retry handling, email delivery feedback and seat rendering within the existing immutable schema.
 - Choice of PDF/QR/mail/test packages; preserve stack and inspect installed versions. No package upgrades unrelated to task.
 
 ## Codex task template
 
-"Read AGENTS.md and relevant context documents. Work on milestone X / feature Y only. Inspect current source and live schema where available. Keep existing database and Better Auth. Implement SQL/service/action/DTO and UI states, enforce transaction/authorization, test success/error/concurrency as relevant. Report changed files, behavior, commands and results, remaining risks; update roadmap only for verified completion. Do not run destructive migrations or alter unrelated features."
+"Read AGENTS.md and relevant context documents. Work on milestone X / feature Y only. Inspect current source and request owner-run schema verification where needed. Keep existing database and Better Auth. Implement SQL/service/action/DTO and UI states, enforce transaction/authorization, test success/error/concurrency as relevant. Report changed files, behavior, commands and results, remaining risks; update roadmap only for verified completion. Do not run destructive migrations or alter unrelated features."

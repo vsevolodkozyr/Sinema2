@@ -4,4 +4,8 @@ import useSWR from "swr";
 import { getMovieParams } from "../movie.actions";
 
 export const useMovieParams = () =>
-  useSWR(["movie-params"], () => getMovieParams());
+  useSWR(["movie-params"], async () => {
+    const result = await getMovieParams();
+    if (!result.ok) throw new Error(result.error.message);
+    return result.data;
+  });

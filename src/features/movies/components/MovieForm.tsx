@@ -20,9 +20,9 @@ import { InputGroup, InputGroupInput } from "@/components/ui/input-group";
 import { Textarea } from "@/components/ui/textarea";
 import { Calendar as CalendarIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Controller, useForm, type Control } from "react-hook-form";
-import type { SWRResponse } from "swr";
+import { useSWRConfig, type SWRResponse } from "swr";
 import type {
   CreateMovieInput,
   IAgeRating,
@@ -44,18 +44,11 @@ import { GenreSelect } from "./GenreSelect";
 import { toast } from "@/components/ui/toast";
 import { insertMovie } from "../movie.actions";
 
-interface MovieForm {
-  title: string;
-  description: string;
-  duration: number;
-  releaseDate: string;
+type MovieForm = Omit<CreateMovieInput, "ageRatingId" | "posterUrl" | "trailerUrl"> & {
   ageRatingId: number | null;
-  movieLanguages: string[];
-  movieGenres: number[];
-  movieCountries: string[];
   posterUrl: string;
   trailerUrl: string;
-}
+};
 
 type OptionsRequest<T> = Pick<
   SWRResponse<T>,
@@ -68,12 +61,12 @@ function optionFeedback<T>(label: string, request: OptionsRequest<T>) {
   }
   if (!request.data && request.error) {
     return {
-      description: `Couldn't load ${label}.`,
+      description: request.error instanceof Error ? request.error.message : `Couldn\u2019t load ${label}.`,
       renderNextToDesc: (
         <Button
           type="button"
           variant="text"
-          onClick={() => void request.mutate()}
+          onClick={() => void request.mutate().catch(() => undefined)}
         >
           Retry
         </Button>
@@ -90,7 +83,7 @@ function CountryLanguageField({
   request,
 }: {
   control: Control<MovieForm>;
-  name: "movieCountries" | "movieLanguages";
+  name: "countryCodes" | "languageCodes";
   label: "Countries" | "Languages";
   request: OptionsRequest<Record<string, { name: string; native: string }>>;
 }) {
@@ -170,11 +163,15 @@ function CountryLanguageField({
 
 export function MovieForm() {
   const router = useRouter();
+  const submitting = useRef(false);
+  const [created, setCreated] = useState(false);
+  const { mutate } = useSWRConfig();
   const movieParams = useMovieParams();
   const countries = useGetCountries();
   const languages = useGetLanguages();
   const { data } = movieParams;
   const ageRatings = data?.ageRatings ?? [];
+  const missingOptions = data && (!data.genres.length || !data.ageRatings.length);
   const [releaseDateOpen, setReleaseDateOpen] = useState(false);
   const {
     handleSubmit,
@@ -186,17 +183,18 @@ export function MovieForm() {
   } = useForm<MovieForm>({
     defaultValues: {
       releaseDate: format(new Date(), "yyyy-MM-dd"),
-      movieGenres: [],
+      genreIds: [],
       ageRatingId: null,
-      movieCountries: [],
-      movieLanguages: [],
+      countryCodes: [],
+      languageCodes: [],
       posterUrl: "",
       trailerUrl: "",
     },
   });
 
   const onSubmit = async (values: MovieForm) => {
-    clearErrors("root");
+    if (submitting.current || created) return;
+    clearErrors();
 
     if (values.ageRatingId === null) {
       setError("ageRatingId", {
@@ -206,41 +204,44 @@ export function MovieForm() {
     }
 
     const movie: CreateMovieInput = {
-      title: values.title,
-      description: values.description,
-      durationMinutes: values.duration,
-      releaseDate: values.releaseDate,
+      ...values,
       ageRatingId: values.ageRatingId,
-
-      genreIds: values.movieGenres,
-      languageCodes: values.movieLanguages,
-      countryCodes: values.movieCountries,
 
       posterUrl: values.posterUrl || null,
       trailerUrl: values.trailerUrl || null,
     };
 
+    submitting.current = true;
     try {
-      const promise = insertMovie(movie);
-
-      toast.promise(promise, {
-        loading: "Creating movie...",
-        success: "Movie created.",
-        error: "Could not create movie.",
-      });
-
-      await promise;
+      const result = await insertMovie(movie);
+      if (!result.ok) {
+        for (const field of Object.keys(movie) as (keyof CreateMovieInput)[]) {
+          const message = result.error.fieldErrors?.[field];
+          if (message) setError(field, { type: "server", message });
+        }
+        setError("root.server", { message: result.error.message });
+        toast.add({ type: "error", title: result.error.message });
+        if (result.error.code === "CONFLICT") void movieParams.mutate().catch(() => undefined);
+        submitting.current = false;
+        return;
+      }
+      setCreated(true);
+      toast.add({ type: "success", title: "Movie created." });
+      void mutate(key => Array.isArray(key) && key[0] === "movie-cards", undefined, { revalidate: true })
+        .catch(() => undefined);
+      router.replace("/admin/movies");
     } catch {
-      setError("root.server", {
-        type: "server",
-        message: "Could not create movie. Please try again.",
-      });
+      submitting.current = false;
+      const message = "Could not confirm the save. Check the movie list before trying again.";
+      setError("root.server", { message });
+      toast.add({ type: "error", title: message });
     }
   };
 
   return (
     <form
-      onSubmit={handleSubmit(onSubmit)}
+      onSubmit={(event) => handleSubmit(onSubmit)(event)}
+      aria-busy={isSubmitting}
       aria-labelledby="movie-form-title"
       className="mx-auto flex w-full max-w-4xl flex-col gap-7 px-4 py-8 sm:gap-9 sm:px-8 sm:py-12"
     >
@@ -251,7 +252,7 @@ export function MovieForm() {
         Add a movie
       </h1>
 
-      <FieldSet className="grid min-w-0 items-start gap-x-6 gap-y-3 md:grid-cols-[2fr_1.5fr_1fr]">
+      <FieldSet disabled={isSubmitting || created} className="grid min-w-0 items-start gap-x-6 gap-y-3 md:grid-cols-[2fr_1.5fr_1fr]">
         <FieldLegend className="mb-5 w-full border-b border-neutral-700 pb-2 typo-label-m text-primary-500">
           Movie details
         </FieldLegend>
@@ -330,20 +331,20 @@ export function MovieForm() {
         />
         <FormField
           label="Duration (minutes)"
-          htmlFor="duration"
-          isValidationError={!!errors.duration}
-          errorMessage={errors.duration?.message}
+          htmlFor="durationMinutes"
+          isValidationError={!!errors.durationMinutes}
+          errorMessage={errors.durationMinutes?.message}
         >
           <Input
-            id="duration"
+            id="durationMinutes"
             type="number"
             hSize="56"
             min={1}
             max={600}
             step={1}
             aria-required="true"
-            aria-invalid={!!errors.duration}
-            {...register("duration", {
+            aria-invalid={!!errors.durationMinutes}
+            {...register("durationMinutes", {
               valueAsNumber: true,
               required: "Enter the movie duration.",
               min: { value: 1, message: "Duration must be at least 1 minute." },
@@ -377,13 +378,13 @@ export function MovieForm() {
         </div>
       </FieldSet>
 
-      <FieldSet className="grid min-w-0 items-start gap-x-6 gap-y-3 sm:grid-cols-2">
+      <FieldSet disabled={isSubmitting || created} className="grid min-w-0 items-start gap-x-6 gap-y-3 sm:grid-cols-2">
         <FieldLegend className="mb-5 w-full border-b border-neutral-700 pb-2 typo-label-m text-primary-500">
           Classification and origin
         </FieldLegend>
         <Controller
           control={control}
-          name="movieGenres"
+          name="genreIds"
           rules={{ required: "Select at least one genre." }}
           render={({ field, fieldState }) => (
             <FormField
@@ -449,33 +450,35 @@ export function MovieForm() {
 
         <CountryLanguageField
           control={control}
-          name="movieCountries"
+          name="countryCodes"
           label="Countries"
           request={countries}
         />
         <CountryLanguageField
           control={control}
-          name="movieLanguages"
+          name="languageCodes"
           label="Languages"
           request={languages}
         />
       </FieldSet>
 
-      <FieldSet className="grid min-w-0 items-start gap-x-6 gap-y-3 sm:grid-cols-2">
+      <FieldSet disabled={isSubmitting || created} className="grid min-w-0 items-start gap-x-6 gap-y-3 sm:grid-cols-2">
         <FieldLegend className="mb-5 w-full border-b border-neutral-700 pb-2 typo-label-m text-primary-500">
           Media links
         </FieldLegend>
-        <FormField label="Poster URL" htmlFor="posterUrl">
+        <FormField label="Poster URL" htmlFor="posterUrl" isValidationError={!!errors.posterUrl} errorMessage={errors.posterUrl?.message}>
           <Input
             id="posterUrl"
+            aria-invalid={!!errors.posterUrl}
             type="url"
             hSize="56"
             {...register("posterUrl")}
           />
         </FormField>
-        <FormField label="Trailer URL" htmlFor="trailerUrl">
+        <FormField label="Trailer URL" htmlFor="trailerUrl" isValidationError={!!errors.trailerUrl} errorMessage={errors.trailerUrl?.message}>
           <Input
             id="trailerUrl"
+            aria-invalid={!!errors.trailerUrl}
             type="url"
             hSize="56"
             {...register("trailerUrl")}
@@ -484,6 +487,7 @@ export function MovieForm() {
       </FieldSet>
 
       <div className="flex flex-col gap-3 border-t border-neutral-700 pt-5 sm:items-end">
+        {missingOptions && <p role="status">A genre and an age rating must be available before adding a movie.</p>}
         {errors.root?.server?.message && (
           <p role="alert" className="typo-label-s text-error-500">
             {errors.root.server.message}
@@ -494,9 +498,9 @@ export function MovieForm() {
           type="submit"
           size="xl-2"
           className="w-full sm:w-auto sm:min-w-40"
-          disabled={isSubmitting}
+          disabled={isSubmitting || created || !data || missingOptions || !countries.data || !languages.data}
         >
-          {isSubmitting ? "Submitting..." : "Submit"}
+          {created ? "Movie created" : isSubmitting ? "Saving…" : "Create movie"}
         </Button>
       </div>
     </form>

@@ -1,12 +1,12 @@
 export interface IMovie {
   movie_id: number;
   title: string;
-  description: string;
-  duration_minutes: string;
+  description: string | null;
+  duration_minutes: number;
   release_date: Date;
   age_rating_id: number;
-  poster_url: string;
-  trailer_url: string;
+  poster_url: string | null;
+  trailer_url: string | null;
 }
 
 export interface IAgeRatingRaw {
@@ -36,30 +36,30 @@ export interface IMovieGenre
   extends Pick<IMovie, "movie_id">, Pick<IGenreRaw, "genre_id"> {}
 
 export interface IMovieLanguage extends Pick<IMovie, "movie_id"> {
-  movie_language_id: string;
+  movie_language_id: number;
   language_code: string;
-  is_active: boolean;
+  is_active: 0 | 1;
 }
 
 export interface IMovieCardRaw {
   movie_id: number;
   title: string;
   duration_minutes: number;
-  release_date: Date;
+  release_date: string;
   age_rating: string;
-  poster_url: string;
-  trailer_url: string;
-  genres: string[];
+  poster_url: string | null;
+  trailer_url: string | null;
+  genres: string[] | string;
 }
 
 export interface IMovieCard {
   id: number;
-  posterUrl: string;
-  trailerUrl: string;
+  posterUrl: string | null;
+  trailerUrl: string | null;
   title: string;
   duration: number;
   ageRating: string;
-  releaseDate: Date;
+  releaseDate: string;
   genres: string[];
 }
 
@@ -84,4 +84,14 @@ export interface CreateMovieInput {
   genreIds: number[];
   languageCodes: string[];
   countryCodes: string[];
+}
+
+export interface AdminMovie extends IMovieCard {
+  languages: { code: string; active: boolean }[];
+  countries: string[];
+}
+
+export interface AdminMovieRow extends IMovieCardRaw {
+  languages: { code: string; active: number | boolean }[] | string;
+  countries: string[] | string;
 }

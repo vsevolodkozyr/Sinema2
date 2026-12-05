@@ -20,18 +20,24 @@ Uploaded source fingerprints (SHA-256 of exact uploaded bytes, including line en
 | `sinema_integrity.sql` | 233 | `219b104e4a43a1af40b60972933c47654c91ec88ae4250b618ca5748ec6ca966` |
 | `sinema_seed.sql` | 270 | `a1fdac2f79e293bfbc568fb530a269bed8218a4b368bc7484fe234b2d4ea673b` |
 
-Read-only preflight (local/test DB, use configured credentials privately):
+Owner-run read-only preflight in the intended schema. Use the same connection defaults as the application and keep credentials private.
 
 ```sql
-SELECT DATABASE(), VERSION(), @@session.time_zone, @@session.sql_mode, @@lower_case_table_names;
+SELECT DATABASE(), VERSION(), @@session.time_zone, @@system_time_zone, @@session.sql_mode,
+       @@lower_case_table_names, @@collation_database, TIMEDIFF(NOW(), UTC_TIMESTAMP()) AS utc_offset;
 SHOW TABLES;
+SHOW CREATE TABLE age_rating;
+SHOW CREATE TABLE genre;
+SHOW CREATE TABLE movie;
+SHOW CREATE TABLE movie_genre;
+SHOW CREATE TABLE movie_country;
+SHOW CREATE TABLE movie_language;
 SHOW CREATE TABLE `user`;
 SHOW CREATE TABLE `account`;
 SHOW CREATE TABLE `session`;
 SHOW CREATE TABLE `verification`;
 SHOW CREATE TABLE booking;
 SHOW CREATE TABLE ticket;
-SHOW CREATE TABLE movie_language;
 SHOW TRIGGERS;
 SHOW CREATE PROCEDURE assert_showtime_slot;
 SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, EXTRA
@@ -167,3 +173,30 @@ Seed fixture IDs and counts are not business rules. Do not hardcode any seed ID,
 `sinema_integrity.sql`: procedure lines 15–51; showtime insert trigger 53–60; showtime update 62–88; booking insert 90–96; booking update 98–122; ticket insert 126–167; ticket update 169–209; ticket delete 213–218; final service responsibilities 222–233. Use the actual SQL for exact SIGNAL strings and condition semantics. The seven triggers are not an exhaustive cross-table consistency mechanism: no automatic cascade cancellation/expiry, no duplicate-seat-across-bookings guard, no release-date check, no fixed TTL, no ownership validation. These are service-layer responsibilities.
 
 Indexes already target showtime/hall/start, booking/showtime/status/created, ticket/seat and booking/status, tariff composite PK, seat/hall active, movie/rating/release/title, genre joins. Use EXPLAIN for new filter/report queries, avoid joining unaggregated seats and tickets, do not add redundant indices blindly. SQL examples in context are illustrative query patterns; verify actual schema, aliases, parameter types and test with MySQL before shipping.
+
+## Owner verification for the admin movie catalogue
+
+**Purpose and reason.** Confirm the deployed catalogue identifiers, auth key types, installed integrity rules and connection settings. The setup files omit deployed auth adaptations and comment out the six catalogue definitions. Run the read-only preflight in section 1 first. If casing differs in `SHOW TABLES`, use the exact returned names. Compare the trigger definitions with `sinema_integrity.sql` and the catalogue columns with section 2. Confirm the adapted booking FK from `SHOW CREATE TABLE booking` and the user primary key. UTC offset should be zero and the session SQL mode should include a strict mode. A separate SQL client shows that client's session settings. Confirm the application's connection defaults separately if they differ.
+
+**Impact, risks and recovery.** The preflight reads metadata. It requires permission to view definitions and may briefly hold metadata locks. It changes no records or objects and needs no rollback. Return only relevant column types, FK mappings, mode/offset, trigger/procedure findings and discrepancies. Omit connection strings, account/host definers, credentials, cookie values and auth rows.
+
+**Application verification.** Use a disposable test copy and accounts you control. Sign in, refresh, sign out, and check guest and client access to the admin URL. Confirm the admin can open the movie list and add form. Submit an invalid duration, then submit one valid movie with the distinct test title `Sinema QA 50%_`, two available genres, a rating, country and language. Expect one success, navigation to the list and the same values after refresh. A valid submission commits one movie and the selected associations to the test copy. For a lookup outage, block the directory request in the browser and retry it after restoring the connection. For a runtime rollback check, first use the disposable application checkout with a debugger or a temporary thrown error just after the movie language insert, before commit. Submit the unused test title, expect an error, and run the query below to confirm zero matching movies. Remove the injected failure before repeating the successful create test. Keep FK checks and triggers enabled.
+
+Use this read-only query on the test copy to compare the saved record and associations with the form. It returns one row per matching movie. Run it before creating the fixture to confirm the title is unused and after saving to verify the counts and values.
+
+```sql
+SELECT m.movie_id, m.title, m.duration_minutes, m.release_date, ar.code AS age_rating,
+       (SELECT GROUP_CONCAT(g.name ORDER BY g.name)
+          FROM movie_genre mg JOIN genre g ON g.genre_id = mg.genre_id
+         WHERE mg.movie_id = m.movie_id) AS genres,
+       (SELECT GROUP_CONCAT(CONCAT(ml.language_code, '=', ml.is_active) ORDER BY ml.language_code)
+          FROM movie_language ml WHERE ml.movie_id = m.movie_id) AS languages,
+       (SELECT GROUP_CONCAT(mc.country_code ORDER BY mc.country_code)
+          FROM movie_country mc WHERE mc.movie_id = m.movie_id) AS countries
+FROM movie m
+JOIN age_rating ar ON ar.age_rating_id = m.age_rating_id
+WHERE m.title = 'Sinema QA 50%_'
+ORDER BY m.movie_id;
+```
+
+Search for the exact title and the literal substring `50%_`. Combine its rating, one of its genres, equal release bounds and equal duration bounds. Expect the fixture once. Change a bound to exclude it, clear filters and check back navigation. For a dataset larger than 20 movies, check that adjacent pages retain filters and order. The fixture persists after a successful save. Restore the disposable copy from its pre-test snapshot for cleanup. If the browser loses the save response, check the list or query before retrying because duplicate movie titles are valid.

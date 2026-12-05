@@ -1,18 +1,12 @@
-export function getTrailerIdFromUrl(url: string) {
-  if (url === null) {
-    return url;
+export function getTrailerIdFromUrl(url: string | null): string | null {
+  if (!url || !URL.canParse(url)) return null;
+  const { hostname, pathname, protocol, searchParams } = new URL(url);
+  if (!["http:", "https:"].includes(protocol)) return null;
+  let id: string | null = null;
+  if (hostname === "youtu.be") id = pathname.slice(1);
+  if (["youtube.com", "www.youtube.com", "m.youtube.com"].includes(hostname)) {
+    if (pathname === "/watch") id = searchParams.get("v");
+    else id = /^\/(?:embed|shorts)\/([^/]+)$/.exec(pathname)?.[1] ?? null;
   }
-  const youtubeVideoUrl =
-    /^https?:\/\/(?:youtu\.be\/|(?:www\.|m\.)?youtube\.com\/(?:watch\?(?:[^&#\s]+&)*v=|shorts\/|embed\/))[A-Za-z0-9_-]{11}(?:[?&#][^\s]*)?$/;
-
-  const isYT = youtubeVideoUrl.test(url);
-  if (!isYT) {
-    throw Error("Provided url is not youtube`s one");
-  }
-  const trailerUrlApi = new URL(url);
-  const trailerId = trailerUrlApi.pathname?.slice(
-    1,
-    trailerUrlApi.pathname.length,
-  );
-  return trailerId;
+  return id && /^[\w-]{11}$/.test(id) ? id : null;
 }

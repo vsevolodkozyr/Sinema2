@@ -7,7 +7,6 @@ import {
   ComboboxEmpty,
   ComboboxItem,
   ComboboxList,
-  ComboboxInput,
   useComboboxAnchor,
 } from "@/components/ui/combobox";
 import { IGenre } from "@/server/modules/movies/movie.types";
@@ -35,6 +34,7 @@ export function GenreSelect({
       multiple
       autoHighlight
       items={genreIds}
+      itemToStringLabel={(id) => genres?.find(genre => genre.id === id)?.name ?? "Unavailable genre"}
       disabled={!genres || disabled}
       value={value}
       onValueChange={onChange}
@@ -42,9 +42,9 @@ export function GenreSelect({
       <ComboboxChips ref={genreAnchor}>
         {value.map((genreId: number) => (
           <ComboboxChip
-            key={genres?.find((genre) => genre.id === Number(genreId))?.name}
+            key={genreId}
           >
-            {genres?.find((genre) => genre.id === Number(genreId))?.name}
+            {genres?.find((genre) => genre.id === genreId)?.name ?? "Unavailable genre"}
           </ComboboxChip>
         ))}
         <ComboboxChipsInput
@@ -60,10 +60,10 @@ export function GenreSelect({
         <ComboboxList>
           {(genreId: number) => (
             <ComboboxItem
-              key={genres?.find((genre) => genre.id === Number(genreId))?.name}
+              key={genreId}
               value={genreId}
             >
-              {genres?.find((genre) => genre.id === Number(genreId))?.name}
+              {genres?.find((genre) => genre.id === genreId)?.name ?? "Unavailable genre"}
             </ComboboxItem>
           )}
         </ComboboxList>

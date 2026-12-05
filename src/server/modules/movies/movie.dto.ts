@@ -1,44 +1,45 @@
-import {
-  IAgeRating,
-  IGenre,
+import type {
+  AdminMovie,
+  AdminMovieRow,
   IMovieCard,
   IMovieCardRaw,
   MovieParamsDto,
   MovieParamsRaw,
 } from "./movie.types";
 
-export const movieCardDTO = (data: IMovieCardRaw[]) => {
-  const dto = data.map((item) => {
-    const dtoItem: IMovieCard = {
-      id: item.movie_id,
-      ageRating: item.age_rating,
-      duration: item.duration_minutes,
-      genres: item.genres,
-      posterUrl: item.poster_url,
-      releaseDate: item.release_date,
-      title: item.title,
-      trailerUrl: item.trailer_url,
-    };
-    return dtoItem;
-  });
-  return dto;
-};
+// MySQL expressions can expose aggregated JSON as either a JSON or text column.
+function readArray<T>(value: T[] | string): T[] {
+  const array = typeof value === "string" ? JSON.parse(value) : value;
+  if (!Array.isArray(array)) throw new Error("Invalid catalogue association data");
+  return array;
+}
 
-export const movieParamsMapping = (data: MovieParamsRaw): MovieParamsDto => {
-  const genres: IGenre[] = data.genres.map(({ genre_id, name }) => {
-    return {
-      id: genre_id,
-      name,
-    };
-  });
-  const ageRatings: IAgeRating[] = data.ageRatings.map(
-    ({ age_rating_id, code }) => {
-      return {
-        id: age_rating_id,
-        code,
-      };
-    },
-  );
+export function movieCardDTO(item: IMovieCardRaw): IMovieCard {
+  return {
+    id: item.movie_id,
+    ageRating: item.age_rating,
+    duration: item.duration_minutes,
+    genres: readArray(item.genres),
+    posterUrl: item.poster_url,
+    releaseDate: item.release_date,
+    title: item.title,
+    trailerUrl: item.trailer_url,
+  };
+}
 
-  return { genres, ageRatings };
-};
+export function adminMovieDTO(row: AdminMovieRow): AdminMovie {
+  return {
+    ...movieCardDTO(row),
+    languages: readArray(row.languages)
+      .map(({ code, active }) => ({ code, active: active === 1 || active === true }))
+      .sort((a, b) => a.code.localeCompare(b.code)),
+    countries: [...readArray(row.countries)].sort(),
+  };
+}
+
+export function movieParamsMapping(data: MovieParamsRaw): MovieParamsDto {
+  return {
+    genres: data.genres.map(({ genre_id, name }) => ({ id: genre_id, name })),
+    ageRatings: data.ageRatings.map(({ age_rating_id, code }) => ({ id: age_rating_id, code })),
+  };
+}
