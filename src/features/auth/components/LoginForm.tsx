@@ -13,7 +13,7 @@ export interface LoginForm {
   email: string;
   password: string;
 }
-export function LoginForm({ bookingId }: { bookingId?: number } = {}) {
+export function LoginForm({ bookingId, accountPath }: { bookingId?: number; accountPath?:string } = {}) {
   const router = useRouter();
 
   const {
@@ -52,7 +52,7 @@ export function LoginForm({ bookingId }: { bookingId?: number } = {}) {
         return;
       }
 
-      router.replace(bookingId ? `/checkout/${bookingId}` : "/");
+      router.replace(bookingId ? `/checkout/${bookingId}` : accountPath || "/");
       router.refresh();
     } catch {
       setError("root.server", {

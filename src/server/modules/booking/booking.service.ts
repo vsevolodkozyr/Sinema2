@@ -85,7 +85,8 @@ export function ownedBooking(owner: number, id: number, operation: "read" | "pay
       }
       throw error;
     }
-    return { ok: true, data: await reservation(c, owner, id) } as const;
+    return { ok: true, data: await reservation(c, owner, id),
+      newlyPaid: operation === "pay" && before.status === "Pending" } as const;
   }, true);
 }
 

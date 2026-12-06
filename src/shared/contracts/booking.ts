@@ -74,3 +74,5 @@ export interface CheckoutRecovery {
   booking: Pick<Reservation, "id" | "status"> | null;
 }
 
+export type Confirmation = { state: "preview"; text: string } | { state: "accepted" | "failed" };
+

@@ -154,7 +154,14 @@ function fixture() {
 
 test("checkout actions carry a public seat quote through reservation, payment and receipt reload", async () => {
   const f = fixture();
+  let sends = 0;
   const actions = load("src/features/booking/actions.ts", {
+    "@/server/errors/AppError":errors,
+    "@/server/modules/booking/confirmation":{sendConfirmation:async () => {
+      assert.equal(f.state.bookings[0].status,"Paid");
+      sends++;
+      return {state:"failed"};
+    }},
     "next/cache":{revalidatePath:() => {}},
     "@/server/modules/auth":{requireClient:async () => ({user:{id:"3"}})},
     "@/server/errors/handleError":{handleError:e => e.toResponse()},
@@ -179,6 +186,11 @@ test("checkout actions carry a public seat quote through reservation, payment an
   assert.equal((await actions.refreshSeats(1,8)).data.seats[0].state,"Reserved");
   const purchase = await actions.payBooking(id);
   assert.equal(purchase.data.status,"Paid");
+  assert.equal(purchase.confirmation.state,"failed");
+  assert.equal((await actions.payBooking(id)).confirmation,undefined);
+  assert.equal(sends,1);
+  assert.equal((await actions.retryConfirmation(id)).data.state,"failed");
+  assert.equal((await actions.retryConfirmation(id)).error.code,"RATE_LIMITED");
   assert.deepEqual((await actions.checkBooking(id)).data,purchase.data);
   assert.equal((await actions.refreshSeats(1,8)).data.seats[0].state,"Sold");
 });
@@ -319,6 +331,8 @@ test("all private checkout actions require the customer guard before any reposit
   const unexpected = () => assert.fail("Repository or cache reached by an unauthorized caller");
   for (const code of ["UNAUTHENTICATED", "FORBIDDEN"]) {
     const actions = load("src/features/booking/actions.ts", {
+      "@/server/errors/AppError":errors,
+      "@/server/modules/booking/confirmation":{sendConfirmation:unexpected},
       "next/cache":{revalidatePath:unexpected},
       "@/server/modules/auth":{requireClient:async () => { throw new errors.AppError(code,"Sign in as a client"); }},
       "@/server/errors/handleError":{handleError:e => e.toResponse()},
@@ -327,7 +341,7 @@ test("all private checkout actions require the customer guard before any reposit
       "@/server/modules/booking/booking.service":{reserve:unexpected, recoverCheckout:unexpected, ownedBooking:unexpected},
     });
     for (const result of await Promise.all([actions.reserveSeats(input(1)), actions.checkCheckout(8,0),
-      actions.checkBooking(1), actions.payBooking(1), actions.cancelBooking(1)])) {
+      actions.checkBooking(1), actions.payBooking(1), actions.cancelBooking(1), actions.retryConfirmation(1)])) {
       assert.equal(result.ok,false); assert.equal(result.error.code,code);
     }
   }

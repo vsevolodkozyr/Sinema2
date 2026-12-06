@@ -23,6 +23,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <Link href="/admin/movies" className="hover:underline">Movies</Link>
           <Link href="/admin/cinemas" className="hover:underline">Cinemas and halls</Link>
           <Link href="/admin/showtimes" className="hover:underline">Schedule</Link>
+          <Link href="/admin/bookings" className="hover:underline">Bookings and admission</Link>
           <Link href="/admin/references" className="hover:underline">Reference lists</Link>
           <Link href="/" className="text-neutral-200 hover:underline">Cinema site</Link>
         </nav>

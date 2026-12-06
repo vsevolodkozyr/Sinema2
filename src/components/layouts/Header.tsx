@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
+import { Avatar, AvatarFallback } from "../ui/avatar";
 import { Button } from "../ui/button";
 import { Logo } from "./Logo";
 import { Container } from "./Container";
@@ -76,7 +76,7 @@ export function Header() {
                   </Button>
                 )}
 
-                {!isPending && !error && (user ? <IsUser name={user.name} /> : <NoUser />)}
+                {!isPending && !error && (user ? <IsUser name={user.name} admin={user.role === "admin"} /> : <NoUser />)}
                 <div className="lg:hidden">
                   <Drawer showSwipeHandle>
                     <DrawerTrigger
@@ -181,7 +181,7 @@ function NoUser() {
   );
 }
 
-function IsUser({ name }: { name: string }) {
+function IsUser({ name, admin }: { name: string; admin:boolean }) {
   const router = useRouter();
 
   const handleLogout = async () => {
@@ -196,16 +196,18 @@ function IsUser({ name }: { name: string }) {
 
   return (
     <div className="flex gap-4 items-center min-w-0 max-w-[200px] ml-2">
+      <Link href={admin ? "/admin" : "/account"} prefetch={false} aria-label={admin ? "Open administration" : "Your account and tickets"} className="flex min-w-0 items-center gap-2">
       <Avatar className={"flex-none size-8 sm:size-10"}>
-        <AvatarImage src="https://github.com/shadcn.png" />
-        <AvatarFallback>CN</AvatarFallback>
+        <AvatarFallback>{name.trim().slice(0,1).toUpperCase() || <User/>}</AvatarFallback>
       </Avatar>
       <p className="truncate typo-button-l font-normal shrink min-w-0 hidden sm:block">
         {name}
       </p>
+      </Link>
 
       <Button
         onClick={handleLogout}
+        aria-label="Log out"
         variant={"text"}
         color={"base"}
         size={"icon-xl-2"}

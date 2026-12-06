@@ -1,6 +1,6 @@
 # Remaining development plan and acceptance tests
 
-Sinema2 branch `admin`, reviewed through the booking checkpoint `e6eb1b1` and its Milestone 4 audit changes. The historical Sinema baseline was `af70eb9`. Checked items indicate source or isolated verification as stated. Owner-run MySQL and browser acceptance remain separate.
+Sinema2 branch `admin`, reviewed through the Milestone 4 commit `b7bf559` and the Milestone 5 working tree. The historical Sinema baseline was `af70eb9`. Checked items indicate source or isolated verification as stated. Owner-run MySQL and browser acceptance remain separate.
 
 ## Milestone 0 — preserve foundation, close known integration gaps (P0)
 
@@ -69,9 +69,12 @@ Exit: two clients racing for one seat cannot both succeed, no partial writes, on
 
 ## Milestone 5 — account, documents and admission (P0 required)
 
-- [ ] Account profile, own booking and ticket history/detail; authorized resume/cancel; server owner checks; admin operational booking search by number/email and ticket exact code.
-- [ ] Ticket verification and atomic Active→Used; rejected repeated code; explicit admission policy. Real QR generation and printable PDF with all KT1 fields; authorized downloads, error retry.
-- [ ] Booking confirmation mail post-commit, configured safe dev transport; distinguish actual delivered vs preview. Failure not rollback.
+- [x] Implemented customer profile, paginated booking and ticket histories, and linked the owner-guarded checkout for resume, cancellation and purchase details. Staff can search bookings by number or contact email, inspect seats and look up an exact ticket code.
+- [x] Implemented electronic tickets and private printable PDFs from saved amounts and codes. Offline decoding of the electronic QR and the image inside a generated PDF recovered the same original code. Admission rechecks eligibility under showtime, booking and ticket locks, with a conditional Active-to-Used update.
+- [x] Implemented post-commit confirmation, a local development preview, TLS SMTP transport, separate failure feedback and owner-authorized retry. Payment replay does not automatically send another message. SMTP acceptance and final inbox delivery are distinct.
+- [ ] Owner acceptance on a disposable MySQL copy and in the browser, including real simultaneous admissions, printed tickets, independent sessions and configured mail delivery. Follow the [Milestone 5 acceptance procedure](TICKET-ACCEPTANCE.md).
+
+**Offline verification, 2026-12-06.** All 56 isolated tests passed with `node --test tests/booking.test.mjs tests/movies.test.mjs tests/schedule.test.mjs tests/tickets.test.mjs`. They cover direct PDF authorization and retry, code decoding, admission races using a simulated lock, and post-commit confirmation failure and replay. TypeScript with `--noEmit --incremental false` and the production build passed using an isolated loopback database setting. Repository lint reported zero errors and 16 existing warnings. Milestone exit awaits owner acceptance.
 
 Exit: client can access purchased tickets on reload, no other user's data, PDF QR decodes, admin verifies one-time admission, history preserved.
 
@@ -135,10 +138,9 @@ Exit: four statistics and both PDF document types functional; real sales drive r
 - The owner confirmed the signed session and booking identity foreign keys. Installed trigger behavior for purchases awaits Milestone 4 acceptance.
 - Checkout uses a fixed ten-minute hold capped at screening start. Changing this duration would affect existing Pending records.
 - Currency display (legacy seed USD, no column), cross-cinema report date timezone policy, DST ambiguous input resolution.
-- Admission time window and Completed status timing. The implemented public visibility and advance-screening rules are recorded under Milestone 3.
+- Admission opens at issuance for a Scheduled screening and closes at its duration-derived end or earlier cancellation/completion. Account history can show a completed visit without updating the screening or Paid booking.
 - Cancelled showtime inclusion in reporting count (recommend exclude); historical capacity/labels preservation (restrict changes or approved snapshots). No real refunds.
-- Reservation retries and seat rendering are implemented. Email delivery feedback belongs to Milestone 5.
-- Choice of PDF/QR/mail/test packages; preserve stack and inspect installed versions. No package upgrades unrelated to task.
+- Email feedback describes the current request. The schema has no durable outbox or delivery log. An interrupted post-commit send can be retried from the receipt after checking the inbox.
 
 ## Codex task template
 

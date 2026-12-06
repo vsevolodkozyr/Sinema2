@@ -1,6 +1,8 @@
 // Shared with the owner-run cleanup command, which runs outside Next.js.
 export const reservationMinutes = 10;
 export const deadlineSql = `LEAST(st.starts_at,b.created_at + INTERVAL ${reservationMinutes} MINUTE)`;
+export const effectiveBookingStatus = `CASE WHEN b.status='Pending' AND ${deadlineSql}<=UTC_TIMESTAMP(3)
+  THEN 'Expired' ELSE b.status END`;
 
 /** Caller holds the showtime lock on this READ COMMITTED connection.
  * @param {import("mysql2/promise").PoolConnection | import("mysql2/promise").Connection} connection
