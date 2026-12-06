@@ -5,6 +5,7 @@ import * as jsxRuntime from "react/jsx-runtime";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { load } from "./load-module.mjs";
+import * as expiry from "../src/server/modules/booking/expiry.mjs";
 
 const base = "src/server/modules/schedule/";
 const errors = load("src/server/errors/AppError.ts", {
@@ -18,7 +19,8 @@ const deps = {
   "@/server/modules/movies/movie.validation": validation,
 };
 const common = load(base + "common.ts", { ...deps, "node:crypto": { createHash } });
-const cancellation = load(base + "cancellation.ts", deps);
+const availability = load(base + "availability.ts", { "../booking/expiry.mjs": expiry });
+const cancellation = load(base + "cancellation.ts", { ...deps, "../booking/expiry.mjs": expiry });
 const input = {
   cinemaId: 1,
   movieId: 1,
@@ -64,7 +66,7 @@ test("public discovery binds compound filters and distinguishes free, unpriced a
       { ...row, id: 10, priced: 0, available: 0, priceFrom: null },
     ]];
   }};
-  const d = load(base + "discovery.ts", { ...deps, "./availability": load(base + "availability.ts"),
+  const d = load(base + "discovery.ts", { ...deps, "./availability": availability,
     "./list": fixture().list, "@/server/db/db": { db }, "@/shared/screening-time": time, "@/server/modules/movies/movie.service": {} });
   const f = d.discoveryCriteria({ date: "2030-07-14", cinema: "1", screen: "2", genre: "3", rating: "4",
     language: "uk", min: "0", max: "10.50", page: "2" }, [{ id: 1, timezone: "Europe/Kyiv" }]);
@@ -165,7 +167,7 @@ function fixture({ record = show, override = () => undefined } = {}) {
   const venues = load(base + "venues.ts", imports);
   const repository = load(base + "showtime.repository.ts", { ...imports, "./venues": venues });
   const service = load(base + "showtime.service.ts", { ...imports, "./showtime.repository": repository });
-  const list = load(base + "list.ts", { ...imports, "./availability": load(base + "availability.ts"), "./showtime.repository": repository });
+  const list = load(base + "list.ts", { ...imports, "./availability": availability, "./showtime.repository": repository });
   return { service, venues, list, calls, slots };
 }
 test("local scheduling preserves milliseconds and rejects invalid zones, skipped and repeated wall times", () => {

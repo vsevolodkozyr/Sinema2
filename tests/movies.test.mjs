@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { load } from "./load-module.mjs";
+import * as expiry from "../src/server/modules/booking/expiry.mjs";
 import * as jsxRuntime from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -26,7 +27,7 @@ const movie = {
 
 function repository(db) {
   return load(movies + "movie.repository.ts", {
-    "../schedule/availability": load("src/server/modules/schedule/availability.ts"), "server-only": {}, "../../db/db": { db }, "./movie.filters": filters, "@/server/errors/AppError": errors,
+    "../schedule/availability": load("src/server/modules/schedule/availability.ts", { "../booking/expiry.mjs": expiry }), "server-only": {}, "../../db/db": { db }, "./movie.filters": filters, "@/server/errors/AppError": errors,
   }).movieRepository;
 }
 
@@ -321,7 +322,7 @@ function editorFixture({ shows = [], fail = "", directory } = {}) {
     "server-only": {}, "./db": { db: { getConnection: async () => connection } }, "@/server/errors/AppError": errors,
   });
   const editor = load(movies + "movie.editor.ts", {
-    "@/server/modules/schedule/cancellation": load("src/server/modules/schedule/cancellation.ts", { "server-only": {} }),
+    "@/server/modules/schedule/cancellation": load("src/server/modules/schedule/cancellation.ts", { "server-only": {}, "../booking/expiry.mjs": expiry }),
     "server-only": {}, "node:crypto": { createHash }, "@/server/errors/AppError": errors,
     "@/server/db/catalogue-transaction": transaction, "./movie.validation": validation,
     "@/shared/movie-code-directory": { loadCodeDirectory: directory ?? (() => { throw Error("offline"); }) },

@@ -1,6 +1,6 @@
 # Remaining development plan and acceptance tests
 
-Sinema2 branch `admin`, reviewed through `c7b07b3` on 2026-12-06. The historical Sinema baseline was `af70eb9`. Checked items indicate source or isolated verification as stated. Owner-run MySQL and browser acceptance remain separate.
+Sinema2 branch `admin`, reviewed through `c5c70fb` and the Milestone 4 working tree on 2026-12-06. The historical Sinema baseline was `af70eb9`. Checked items indicate source or isolated verification as stated. Owner-run MySQL and browser acceptance remain separate.
 
 ## Milestone 0 — preserve foundation, close known integration gaps (P0)
 
@@ -55,10 +55,11 @@ Exit: customer discovers newly created movie and actual screening with correct l
 
 ## Milestone 4 — booking and payment core (P0, hardest)
 
-- [ ] Single-connection transaction helper / lock protocol; implement current-read availability query and seat tariff query. Real controlled SeatsGrid. Category per seat and precise total preview.
-- [ ] Server-side createBooking using requireClient, actual user FK, hall membership, active parents/seats, availability, tariffs; all-or-nothing. Quote mismatch and seat conflict results. Retry/lost response policy.
-- [ ] Pending booking page with server deadline, cancel and cleanup operations; expiry-aware reads even without cleanup job; refresh/resume.
-- [ ] Simulated payment, idempotent Paid result, ticket activation code/timestamp in transaction; no card fields. Confirmation UI after commit. Cancellation/expiry/payment concurrency tests.
+- [x] Implemented public seat maps, real categories and tariffs, controlled selection, exact price/fee previews, revalidation and conflict review.
+- [x] Implemented owner-guarded reservation under the showtime lock, slot and quote checks, atomic ticket snapshots and retry recovery using the owner’s preceding booking ID. The owner confirmed the deployed signed identity keys.
+- [x] Implemented owner receipt, server deadline, countdown, cancellation, expiry-aware availability and shared cleanup for checkout and the optional owner-run sweep.
+- [x] Implemented simulated payment, trigger-compatible atomic issuance, replay of the saved receipt and recovery after an uncertain outcome. Isolated tests exercise competing reservations, cancellation, expiry and rollback.
+- [ ] Owner-run InnoDB concurrency, installed-trigger, cleanup and browser acceptance. Record outcomes from [the Milestone 4 test matrix](BOOKING-ACCEPTANCE.md) before closing this milestone.
 
 Exit: two clients racing for one seat cannot both succeed, no partial writes, one payment issues one code per seat, expired reservation frees seats and cannot pay. Confirm no hardcoded totals or static seat state.
 
@@ -127,12 +128,12 @@ Exit: four statistics and both PDF document types functional; real sales drive r
 
 ## Decisions to confirm if relevant
 
-- Current live auth schema and signedness/FK mappings, installed trigger versions, consolidated bootstrap. Do not guess or recreate.
-- TTL (suggested 10 minutes) and whether deadline capped at screening start; changing config for pending reservations.
+- The owner confirmed the signed session and booking identity foreign keys. Installed trigger behavior for purchases awaits Milestone 4 acceptance.
+- Checkout uses a fixed ten-minute hold capped at screening start. Changing this duration would affect existing Pending records.
 - Currency display (legacy seed USD, no column), cross-cinema report date timezone policy, DST ambiguous input resolution.
 - Admission time window and Completed status timing. The implemented public visibility and advance-screening rules are recorded under Milestone 3.
 - Cancelled showtime inclusion in reporting count (recommend exclude); historical capacity/labels preservation (restrict changes or approved snapshots). No real refunds.
-- Resolve reservation retry handling, email delivery feedback and seat rendering within the existing immutable schema.
+- Reservation retries and seat rendering are implemented. Email delivery feedback belongs to Milestone 5.
 - Choice of PDF/QR/mail/test packages; preserve stack and inspect installed versions. No package upgrades unrelated to task.
 
 ## Codex task template

@@ -2,14 +2,16 @@ import { LoginForm } from "@/features/auth";
 import { Logo } from "@/components/layouts/Logo";
 import Link from "next/link";
 
-export default function page() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ booking?: string | string[] }> }) {
+  const { booking } = await searchParams;
+  const id = typeof booking === "string" && /^[1-9]\d{0,9}$/.test(booking) ? Number(booking) : 0;
   return (
     <>
       <div className=" flex justify-center flex-col items-center mb-6">
         <Logo className="mb-4" />
         <h6 className="text-[24px]">Welcome back</h6>
       </div>
-      <LoginForm />
+      <LoginForm bookingId={id <= 0xffffffff ? id : undefined} />
       <div className="typo-label-l flex gap-2">
         <p>Don’t have an account?</p>
         <Link className="text-primary-500" href="/signup">

@@ -1,5 +1,6 @@
 import "server-only";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
+import { reservationMinutes } from "../booking/expiry.mjs";
 
 // Caller holds the affected hall and showtime locks.
 export async function cancelFuture(c: PoolConnection, shows: { showtime_id: number }[], cutoff?: Date) {
@@ -19,9 +20,10 @@ export async function cancelFuture(c: PoolConnection, shows: { showtime_id: numb
   );
   if (!bookings.length) return ids.length;
   const bookingIds = bookings.map((b) => b.booking_id);
-  await c.query("UPDATE booking SET status='Cancelled' WHERE booking_id IN (?) AND status='Pending'", [
-    bookingIds,
-  ]);
+  // Eligible shows were still in the future at the cancellation cutoff.
+  await c.query(`UPDATE booking SET status=CASE WHEN created_at + INTERVAL ${reservationMinutes} MINUTE
+    <=COALESCE(?,UTC_TIMESTAMP(3)) THEN 'Expired' ELSE 'Cancelled' END
+    WHERE booking_id IN (?) AND status='Pending'`, [cutoff ?? null, bookingIds]);
   await c.query(
     `UPDATE ticket SET status='Cancelled', deactivated_at=UTC_TIMESTAMP(3)
     WHERE booking_id IN (?) AND status IN ('Reserved','Active','Used')`,

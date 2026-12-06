@@ -51,6 +51,8 @@ Complete `/movies` placeholder using existing MovieCard/MoviesSection/collection
 
 ## 7. Checkout: real seat map, quote, reserve, payment
 
+The implemented seat picker is at `/movies/[id]/showtime/[showtimeId]`. The booking receipt, countdown, cancellation and simulated payment use `/checkout/[id]`. A tab can restore its local seat/category choices and always reloads current prices. The selection URL’s optional `after` value recovers uncertain creates within the authenticated customer’s bookings for the screening. See the [acceptance matrix](BOOKING-ACCEPTANCE.md) for what still needs owner verification.
+
 Data contracts (proposed, adapt to existing types): `ShowtimeSummary` includes id, movie, language, cinema/hall/screen labels, timezone, startsAt, endsAt, status, priceFrom|null, availableCount. `SeatAvailability` contains seatId, rowLabel, seatNumber, seatTypeId/name, active, status available/reserved/sold/inactive/unpriced, applicable tariff options (categoryId/name, price/fee). `CreateBookingInput` contains showtimeId/contactEmail/seatCategoryPairs + optional expected quote; no trusted price/user/status. `BookingSummary` includes id, status, showtime summary, createdAt, deadline, serverNow, tickets with seat/category/status/snapshot amounts, total. Use precise amount representation across boundary. For server protocol read TRANSACTIONS.md.
 
 ### Seat selection
