@@ -12,6 +12,7 @@ async function change<T>(id: number, work: () => Promise<T>): Promise<Result<T>>
     await requireAdmin();
     const data = await work();
     try {
+      revalidatePath("/admin/showtimes", "layout");
       for (const path of ["/", "/movies", `/movies/${id}`, `/movies/${id}/showtime`, "/admin/movies", `/admin/movies/${id}/edit`]) revalidatePath(path);
     } catch (error) { handleError(error); }
     return { ok: true, data };

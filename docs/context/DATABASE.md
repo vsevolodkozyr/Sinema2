@@ -228,3 +228,57 @@ ORDER BY m.movie_id, s.showtime_id, b.booking_id, t.ticket_id;
 ```
 
 **Impact, expected results and recovery.** The queries only read records. The UI operations change the chosen fixtures. Hard deletion removes the unreferenced movie, while withdrawal deactivates language versions, cancels future Scheduled screenings and Pending bookings, and invalidates tickets. Paid bookings and historical ticket values are retained. Cancellation is terminal. Restore the disposable snapshot to repeat the withdrawal test. Keep before/after results and admin screenshots for labs 1, 2 and 5.
+
+## Milestone 2 owner acceptance
+
+**Purpose and reason.** Verify the new admin pages against your installed MySQL version, triggers and real concurrent sessions. Isolated tests exercise application decisions and query construction. A migration or setup-script rerun is unnecessary.
+
+**Scope and recovery.** Use a disposable copy with a restorable snapshot. The queries below read domain data and set connection-local variables. The browser steps intentionally change only your selected fixtures and their dependents. Cancellation and completion are terminal, deletion removes unreferenced rows, and deactivation can invalidate several screenings at once. Restore the disposable snapshot to repeat the test. Keep ticket codes and personal data private.
+
+1. Sign in as an administrator. Create a test cinema with an IANA timezone and two halls. Add seats 1 through 3 in one row. Repeat a range that overlaps an existing seat and verify the whole range rolls back. Disable a seat and check the active capacity. Try deleting its hall and the cinema while referenced. A client and a signed-out browser should have no access to the editors.
+2. In two independent admin sessions, submit overlapping future starts in the same hall as close together as possible. Exactly one should commit. Save the same start in the second hall, then try the first hall again at the existing screening's exact derived end. Both should succeed. Repeat across midnight. Try a DST gap and fold in a zone that observes DST. Both inputs should explain why a different time is needed. A duration edit on the referenced movie should fail.
+3. Before adding tariffs, check the missing price and zero selectable seats. Add a free tariff with zero fee and another with a nonzero fee. Check the starting price, exact price bounds including zero, dates in the cinema timezone, literal title matching, sort, pagination and reset. Remove an offer and confirm the change. Save the same matrix from two tabs after changing one cell in the first. The stale tab should show a conflict and retain its inputs.
+4. On a copied **upcoming fixture with existing bookings and tickets**, compare the snapshot query below before and after a tariff edit and again after cancellation. Any ticket, including a cancelled ticket, fixes the slot. Deactivate the hall or cinema of another upcoming fixture. Its future Scheduled screenings should cancel together. An in-progress screening should block deactivation. Reactivation should preserve prior cancellations. A hall with past screenings or bookings should reject layout changes. If a necessary fixture is absent, record that case as pending.
+5. Delete an upcoming unbooked screening, including its tariffs. Mark an ended Scheduled fixture Completed and try editing it. Check the pages at a narrow viewport and by keyboard. A rejected mutation should leave entered values available, and reloading should show only committed changes.
+
+**Verification SQL.** Run the overlap query after the competing requests. It uses the two derived endpoints and tests every pair of non-cancelled screenings in a hall. Expect no pairs on a healthy copy. If the copy already contains overlaps, compare before and after the exercise.
+
+```sql
+WITH slots AS (
+  SELECT s.showtime_id, s.hall_id, s.starts_at,
+         DATE_ADD(s.starts_at, INTERVAL m.duration_minutes MINUTE) AS ends_at
+  FROM showtime s JOIN movie_language ml USING (movie_language_id)
+  JOIN movie m USING (movie_id)
+  WHERE s.status <> 'Cancelled'
+)
+SELECT a.hall_id, a.showtime_id AS first_screening, b.showtime_id AS second_screening
+FROM slots a JOIN slots b ON b.hall_id = a.hall_id AND b.showtime_id > a.showtime_id
+WHERE a.starts_at < b.ends_at AND b.starts_at < a.ends_at;
+```
+
+In the following statements, replace `123` with the screening ID from the edit URL. Use the same ID before and after each operation. The first result gives the UTC interval and physical active capacity. The second shows each stored tariff and its exact total. The third compares ticket snapshots and lifecycle fields without exposing admission codes.
+
+```sql
+SET @m2_showtime_id = 123;
+
+SELECT s.showtime_id, c.name AS cinema, c.timezone, h.name AS hall, s.status,
+       s.starts_at, DATE_ADD(s.starts_at, INTERVAL m.duration_minutes MINUTE) AS ends_at,
+       (SELECT COUNT(*) FROM seat se WHERE se.hall_id = h.hall_id AND se.is_active = 1) AS active_capacity
+FROM showtime s JOIN hall h USING (hall_id) JOIN cinema c USING (cinema_id)
+JOIN movie_language ml USING (movie_language_id) JOIN movie m USING (movie_id)
+WHERE s.showtime_id = @m2_showtime_id;
+
+SELECT st.name AS seat_type, tc.name AS category, p.price, p.service_fee,
+       p.price + p.service_fee AS total
+FROM showtime_price p JOIN seat_type st USING (seat_type_id)
+JOIN ticket_category tc USING (category_id)
+WHERE p.showtime_id = @m2_showtime_id ORDER BY st.name, tc.name;
+
+SELECT b.booking_id, b.status AS booking_status, t.ticket_id, t.status AS ticket_status,
+       t.price, t.service_fee, t.issued_at, t.used_at, t.deactivated_at,
+       SHA2(t.ticket_code, 256) AS code_fingerprint
+FROM booking b LEFT JOIN ticket t USING (booking_id)
+WHERE b.showtime_id = @m2_showtime_id ORDER BY b.booking_id, t.ticket_id;
+```
+
+**Expected evidence.** Tariff edits affect the matrix only. Cancellation retains paid booking status, ticket identifiers, amounts, code fingerprints and earlier issue/use timestamps. Pending bookings become Cancelled. Newly invalidated tickets become Cancelled and receive a deactivation time. A deleted unbooked fixture returns no rows in these checks. Report pass/fail for the cases above and any sanitized error, together with the affected operation. Keep this milestone's owner-acceptance box open until these checks are confirmed.

@@ -12,6 +12,8 @@ export async function saveReference(kind: ReferenceKind, change: ReferenceChange
     await requireAdmin();
     await changeReference(kind, change);
     try {
+      revalidatePath("/admin/cinemas");
+      revalidatePath("/admin/showtimes", "layout");
       for (const path of ["/admin/references", "/admin/movies", "/admin/movies/new", "/", "/movies"]) revalidatePath(path);
     } catch (error) { handleError(error); }
     return { ok: true, data: null };

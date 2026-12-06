@@ -1,6 +1,6 @@
 # Remaining development plan and acceptance tests
 
-Sinema2 branch `admin`, reviewed from `dbf9cfb` on 2026-12-05. The historical Sinema baseline was `af70eb9`. Checked items indicate source or isolated verification as stated. Owner-run MySQL and browser acceptance remain separate.
+Sinema2 branch `admin`, reviewed through `c7b07b3` on 2026-12-06. The historical Sinema baseline was `af70eb9`. Checked items indicate source or isolated verification as stated. Owner-run MySQL and browser acceptance remain separate.
 
 ## Milestone 0 — preserve foundation, close known integration gaps (P0)
 
@@ -32,12 +32,15 @@ Exit: admin can create, edit, delete genuinely unreferenced movie and related da
 
 ## Milestone 2 — cinemas/halls/seats and showtime CRUD (P0)
 
-- [ ] Cinema, hall list/editor, valid timezone, active flags, restricted deletes. Seat layout row-based editor and active/type configuration; derived capacity and dependencies.
-- [ ] Showtime repository/service/types/DTO/actions. Search/title sort/start-price filters with compound criteria. Create/edit form with dependent dropdowns, local time conversion, derived end, conflict validation under hall lock. Handle terminal status and any-ticket immutability.
-- [ ] Showtime tariff matrix, exact decimals, price+fee, missing tariff handling; create/update under showtime lock, preserve snapshots. Cancellation and parent deactivation transaction protocols implemented before enabling destructive controls.
-- [ ] Test simultaneous overlapping creates, different halls, touching intervals, duration edits, cross-midnight, DST, inactive parents, no price, FK restrictions.
+- [x] Source implementation of cinema, hall and seat management at `/admin/cinemas`. Includes IANA timezone validation, active flags, FK-restricted deletion, hall filters, seat type editing, atomic row insertion and capacity derived from active seats.
+- [x] Source implementation of the guarded schedule list, create and edit routes at `/admin/showtimes`. Includes compound SQL filters, title/start/price sorts, local slot entry, duration-derived end, hall locking, ticket-history restrictions and terminal actions.
+- [x] Source implementation of the per-screening tariff matrix, separate price and fee, explicit removal, revision checks, transactional cancellation and parent deactivation. Historical ticket prices and paid booking records are preserved by the write paths.
+- [x] Isolated tests cover competing overlapping creates using an in-memory hall lock, different halls, touching intervals across midnight, DST, changed duration, inactive parents, missing and free offers, FK restrictions and rollback.
+- [ ] Owner acceptance on a disposable MySQL copy and in the browser, including real simultaneous requests, installed triggers, persisted cancellations and tariff snapshots. Follow the [Milestone 2 acceptance procedure](DATABASE.md#milestone-2-owner-acceptance). Milestone exit awaits these results.
 
 Exit: administrator can manage actual cinema schedule and pricing entirely from app. Valid future screenings with selectable seats, no overlap, no history deletion.
+
+**Verification on 2026-12-06.** All 30 isolated tests passed with `node --test tests/movies.test.mjs tests/schedule.test.mjs`. TypeScript with `--noEmit --incremental false` and ESLint on all changed source and test files passed. `npm run build` passed with a disposable loopback database setting. Repository-wide `npm run lint` still reports two existing empty-interface errors in `DateCarousel.tsx` and `TimeButton.tsx`, plus 21 warnings. No owner database connection or browser acceptance run was performed.
 
 ## Milestone 3 — public catalogue and discovery (P0)
 

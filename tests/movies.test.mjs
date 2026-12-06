@@ -1,27 +1,10 @@
 import { createHash } from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { compileFunction } from "node:vm";
-import ts from "typescript";
+import { load } from "./load-module.mjs";
 import * as jsxRuntime from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 
-// Load the actual TS module with explicit imports. Missing test doubles fail
-// immediately, so this suite cannot import the MySQL pool or Better Auth client.
-function load(file, imports = {}) {
-  const source = readFileSync(new URL("../" + file, import.meta.url), "utf8");
-  const { outputText } = ts.transpileModule(source, {
-    fileName: file,
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
-  });
-  const result = {};
-  compileFunction(outputText, ["exports", "require"])(result, name => {
-    assert.ok(Object.hasOwn(imports, name), "Unexpected import: " + name);
-    return imports[name];
-  });
-  return result;
-}
 
 const movies = "src/server/modules/movies/";
 const sharedResult = load("src/shared/contracts/result.ts");
@@ -130,7 +113,7 @@ test("commit and release precede a successful result and invalidation", async ()
   const { action, calls, paths } = creation();
   assert.deepEqual(await action.insertMovie(movie), { ok: true, data: { movieId: 71 } });
   assert.deepEqual(calls, ["acquire", "begin", "movie", "movie_genre", "movie_language", "movie_country", "commit", "release"]);
-  assert.deepEqual(paths, ["/admin/movies", "/", "/movies"]);
+  assert.deepEqual(paths, ["/admin/movies", "/admin/showtimes", "/", "/movies"]);
 });
 
 test("unknown codes and directory outages fail before acquiring a connection", async () => {
@@ -322,6 +305,7 @@ function editorFixture({ shows = [], fail = "", directory } = {}) {
     "server-only": {}, "./db": { db: { getConnection: async () => connection } }, "@/server/errors/AppError": errors,
   });
   const editor = load(movies + "movie.editor.ts", {
+    "@/server/modules/schedule/cancellation": load("src/server/modules/schedule/cancellation.ts", { "server-only": {} }),
     "server-only": {}, "node:crypto": { createHash }, "@/server/errors/AppError": errors,
     "@/server/db/catalogue-transaction": transaction, "./movie.validation": validation,
     "@/shared/movie-code-directory": { loadCodeDirectory: directory ?? (() => { throw Error("offline"); }) },

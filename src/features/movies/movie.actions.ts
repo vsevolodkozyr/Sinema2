@@ -29,6 +29,7 @@ export const insertMovie = async (values: CreateMovieInput): Promise<Result<{ mo
   }
   try {
     revalidatePath("/admin/movies");
+    revalidatePath("/admin/showtimes", "layout");
     revalidatePath("/");
     revalidatePath("/movies");
   } catch (error) {

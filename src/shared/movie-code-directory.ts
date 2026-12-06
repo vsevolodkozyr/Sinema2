@@ -1,5 +1,10 @@
 export type CodeDirectory = Record<string, { name: string; native: string }>;
 
+const languageNames = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
+export function languageName(code: string) {
+  try { return languageNames.of(code) ?? code; } catch { return code; }
+}
+
 export async function loadCodeDirectory(kind: "countries" | "languages"): Promise<CodeDirectory> {
   const response = await fetch(
     `https://cdn.jsdelivr.net/npm/countries-list@3.4.1/${kind}.min.json`,

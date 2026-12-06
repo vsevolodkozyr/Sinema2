@@ -1,4 +1,5 @@
 import "server-only";
+import { cancelFuture } from "@/server/modules/schedule/cancellation";
 import { createHash } from "node:crypto";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { catalogueTransaction } from "@/server/db/catalogue-transaction";
@@ -42,26 +43,9 @@ async function screenings(c: PoolConnection, ids: number[]) {
   const [halls] = await c.query<RowDataPacket[]>("SELECT DISTINCT hall_id FROM showtime WHERE movie_language_id IN (?) ORDER BY hall_id", [ids]);
   const hallIds = halls.map(h => h.hall_id);
   for (const id of hallIds) await c.execute("SELECT hall_id FROM hall WHERE hall_id=? FOR UPDATE", [id]);
-  const [shows] = await c.query<RowDataPacket[]>(`SELECT showtime_id, hall_id FROM showtime WHERE movie_language_id IN (?) ORDER BY showtime_id FOR UPDATE`, [ids]);
+  const [shows] = await c.query<(RowDataPacket & {showtime_id: number})[]>(`SELECT showtime_id, hall_id FROM showtime WHERE movie_language_id IN (?) ORDER BY showtime_id FOR UPDATE`, [ids]);
   if (shows.some(s => !hallIds.includes(s.hall_id))) throw new AppError("CONFLICT", "The schedule changed. Try again.");
   return shows;
-}
-
-async function cancelFuture(c: PoolConnection, shows: RowDataPacket[]) {
-  if (!shows.length) return;
-  // Read the clock after waiting for the showtime locks.
-  const [eligible] = await c.query<RowDataPacket[]>(`SELECT showtime_id FROM showtime
-    WHERE showtime_id IN (?) AND status='Scheduled' AND starts_at > UTC_TIMESTAMP(3) FOR UPDATE`,
-    [shows.map(s => s.showtime_id)]);
-  const ids = eligible.map(s => s.showtime_id);
-  if (!ids.length) return;
-  await c.query("UPDATE showtime SET status='Cancelled' WHERE showtime_id IN (?)", [ids]);
-  const [bookings] = await c.query<RowDataPacket[]>("SELECT booking_id FROM booking WHERE showtime_id IN (?) ORDER BY booking_id FOR UPDATE", [ids]);
-  if (!bookings.length) return;
-  const bookingIds = bookings.map(b => b.booking_id);
-  await c.query("UPDATE booking SET status='Cancelled' WHERE booking_id IN (?) AND status='Pending'", [bookingIds]);
-  await c.query(`UPDATE ticket SET status='Cancelled', deactivated_at=UTC_TIMESTAMP(3)
-    WHERE booking_id IN (?) AND status IN ('Reserved','Active','Used')`, [bookingIds]);
 }
 
 async function syncLinks<T extends string | number>(c: PoolConnection, id: number, kind: "genre" | "country", before: T[], after: T[]) {
