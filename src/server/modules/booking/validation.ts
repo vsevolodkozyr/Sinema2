@@ -32,7 +32,10 @@ export function validateReservation(input: ReservationInput): ReservationInput {
     seen.add(seatId);
     if (!isTicketAmount(s.price) || !isTicketAmount(s.fee))
       throw new AppError("VALIDATION_ERROR", "Review the price and fee for each seat.");
-    return { seatId, categoryId, price: s.price, fee: s.fee };
+    if (typeof s.row !== "string" || !s.row.length || [...s.row].length > 10 ||
+        !Number.isInteger(s.number) || s.number < 1 || s.number > 65535)
+      throw new AppError("VALIDATION_ERROR", "Refresh the seat layout and review your selected seats.");
+    return { seatId, categoryId, row: s.row, number: s.number, typeId: requireId(s.typeId), price: s.price, fee: s.fee };
   }).sort((a,b) => a.seatId - b.seatId);
   return { movieId, showtimeId, afterBookingId, slotRevision: input.slotRevision, contactEmail, selections };
 }
@@ -46,6 +49,8 @@ export function confirmedPrices(map: SeatMap, selections: Selection[]) {
     if (!seat || seat.state !== "Available")
       throw new AppError("SEAT_UNAVAILABLE", seat ? `Seat ${seat.row} ${seat.number} is ${seat.state.toLowerCase()}. Review your selection.` : "A seat does not belong to this hall.");
     const offer = offers.get(seat.typeId + "/" + selection.categoryId);
+    if (selection.row !== seat.row || selection.number !== seat.number || selection.typeId !== seat.typeId)
+      throw new AppError("CONFLICT", "The location or type of a selected seat changed. Review the updated layout.");
     if (!offer || offer.price !== selection.price || offer.fee !== selection.fee)
       throw new AppError("PRICE_CHANGED", "Ticket options or prices changed. Review the updated quote and confirm again.");
     return { seatId: seat.id, categoryId: offer.categoryId, price: offer.price, fee: offer.fee };

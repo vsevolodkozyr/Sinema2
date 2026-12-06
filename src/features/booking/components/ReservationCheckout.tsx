@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { Reservation } from "@/shared/contracts/booking";
+import type { ErrorResponse } from "@/shared/contracts/result";
 import { ticketTotals } from "@/shared/ticket-price";
 import { localTime } from "@/shared/screening-time";
 import { cancelBooking, checkBooking, payBooking } from "../actions";
@@ -32,18 +33,23 @@ export function ReservationCheckout({ initial }: { initial: Reservation }) {
     inFlight.current = true;
     setPending(action);
     setMessage("");
+    const report = (error: ErrorResponse) => {
+      const denied = ["UNAUTHENTICATED", "FORBIDDEN", "NOT_FOUND"].includes(error.code);
+      setMessage(error.message);
+      setUnknown(true);
+      if (denied) setAuthIssue(true);
+      return denied;
+    };
     try {
       const result = await (action === "pay" ? payBooking : action === "cancel" ? cancelBooking : checkBooking)(id);
       if (result.ok) { apply(result.data); return; }
-      setMessage(result.error.message);
-      setUnknown(true);
-      setAuthIssue(["UNAUTHENTICATED", "FORBIDDEN", "NOT_FOUND"].includes(result.error.code));
-      if (action !== "read") {
+      const denied = report(result.error);
+      if (!denied && action !== "read") {
         const state = await checkBooking(id);
         if (state.ok) {
           apply(state.data);
           if (state.data.status !== "Pending") setMessage(`Saved booking status · ${state.data.status}`);
-        }
+        } else report(state.error);
       }
     } catch {
       setUnknown(true);
@@ -51,6 +57,7 @@ export function ReservationCheckout({ initial }: { initial: Reservation }) {
       try {
         const state = action === "read" ? null : await checkBooking(id);
         if (state?.ok) { apply(state.data); setMessage("Booking status refreshed."); }
+        else if (state) report(state.error);
         else setMessage("Could not confirm the current status. Reconnect and check this booking.");
       } catch { setMessage("Could not confirm the current status. Reconnect and check this booking."); }
     } finally { inFlight.current = false; setPending(""); }

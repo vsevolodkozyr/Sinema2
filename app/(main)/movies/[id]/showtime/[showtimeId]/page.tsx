@@ -24,7 +24,8 @@ export default async function SelectedScreening({ params, searchParams }: {
   const access = !session ? "guest" : session.user.role === "client" ? "client" : "admin";
   const recovery = access === "client" ? await checkCheckout(show, after) : null;
   return <Container className="grid gap-6 pb-12 pt-[calc(var(--spacing-header)+2rem)]">
-    <SeatCheckout key={show} initial={map} email={session?.user.email ?? ""} access={access} after={after} recovery={recovery}/>
+    <SeatCheckout key={`${show}/${session?.user.id ?? "guest"}/${access}`} initial={map}
+      email={session?.user.email ?? ""} access={access} after={after} recovery={recovery}/>
   </Container>;
 }
 

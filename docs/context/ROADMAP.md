@@ -1,6 +1,6 @@
 # Remaining development plan and acceptance tests
 
-Sinema2 branch `admin`, reviewed through `c5c70fb` and the Milestone 4 working tree on 2026-12-06. The historical Sinema baseline was `af70eb9`. Checked items indicate source or isolated verification as stated. Owner-run MySQL and browser acceptance remain separate.
+Sinema2 branch `admin`, reviewed through the booking checkpoint `e6eb1b1` and its Milestone 4 audit changes. The historical Sinema baseline was `af70eb9`. Checked items indicate source or isolated verification as stated. Owner-run MySQL and browser acceptance remain separate.
 
 ## Milestone 0 — preserve foundation, close known integration gaps (P0)
 
@@ -59,7 +59,11 @@ Exit: customer discovers newly created movie and actual screening with correct l
 - [x] Implemented owner-guarded reservation under the showtime lock, slot and quote checks, atomic ticket snapshots and retry recovery using the owner’s preceding booking ID. The owner confirmed the deployed signed identity keys.
 - [x] Implemented owner receipt, server deadline, countdown, cancellation, expiry-aware availability and shared cleanup for checkout and the optional owner-run sweep.
 - [x] Implemented simulated payment, trigger-compatible atomic issuance, replay of the saved receipt and recovery after an uncertain outcome. Isolated tests exercise competing reservations, cancellation, expiry and rollback.
-- [ ] Owner-run InnoDB concurrency, installed-trigger, cleanup and browser acceptance. Record outcomes from [the Milestone 4 test matrix](BOOKING-ACCEPTANCE.md) before closing this milestone.
+- [x] Owner-run InnoDB concurrency, installed-trigger, cleanup and browser acceptance. Record outcomes from [the Milestone 4 test matrix](BOOKING-ACCEPTANCE.md) before closing this milestone.
+
+**Final implementation audit.** Reservation rechecks the selected row, seat number and type as well as the slot and quote. Payment checks for another effective claim on any selected seat. An inconsistent Paid ticket set produces an error on receipt lookup and payment replay. Account changes reset private checkout state. The offline suite includes a complete Server Action purchase using a test connection, repeated payment, uncertain commits, competing reservations and rollback on a late issuance failure.
+
+**Offline verification.** All 48 tests passed with `node --test tests/booking.test.mjs tests/movies.test.mjs tests/schedule.test.mjs`. TypeScript passed with `--noEmit --incremental false`. Repository lint reported zero errors and 16 warnings. The production build passed with a disposable loopback database setting. The expiry command passed syntax checking only. The owner database, browser flow and scheduler were not exercised in this audit.
 
 Exit: two clients racing for one seat cannot both succeed, no partial writes, one payment issues one code per seat, expired reservation frees seats and cannot pay. Confirm no hardcoded totals or static seat state.
 

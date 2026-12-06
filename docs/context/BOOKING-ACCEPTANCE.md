@@ -102,6 +102,10 @@ For request validation cases that the form prevents, use an owner-controlled loc
 | Hold the test screening lock past the application's current lock-wait timeout, release it and check the checkout again. Repeat with the deadlock exercise below. | A rolled-back application transaction leaves no partial writes. | Retryable conflict followed by a state check if the application is the victim. |
 | Test keyboard selection, pan versus click, zoom, a narrow viewport and an interrupted refresh. | Only confirmed operations change sales records. | The map matches the physical row labels and gaps. A drag leaves selection intact. Reconnect and refresh without losing unaffected choices. |
 
+### Verifying a physical seat change
+
+For the administrative seat-change case, open A’s seat picker in a hall without booking history, select a seat and category, then use the admin editor to change its row or number while retaining its seat ID and tariff. Submit the original selection before the next refresh. Expect a conflict, the updated physical location, and zero newly inserted bookings or tickets. Repeat with an identically priced seat type. Check that the other seats in the basket remain selected. If rotation between two customer accounts is part of the browser test, also verify that checkout offers the signed-in customer’s contact email and owned reservation link after reauthentication.
+
 ### Exercising a real deadlock on the disposable copy
 
 Use an unexpired two-seat booking and enter its receipt ID below. The control session temporarily holds one ticket row while the application takes its normal screening and booking locks. Submit simulated payment in the browser after the first SQL block. Once the payment is waiting on the ticket, execute the second block in the same SQL session.

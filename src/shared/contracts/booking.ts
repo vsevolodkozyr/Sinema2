@@ -28,7 +28,10 @@ export interface SeatMap {
   offers: Offer[];
 }
 
-export interface Selection extends TicketPrice { seatId: number; categoryId: number }
+export interface Selection extends TicketPrice, Pick<Seat, "row" | "number" | "typeId"> {
+  seatId: number;
+  categoryId: number;
+}
 export interface ReservationInput {
   slotRevision: string;
   showtimeId: number;

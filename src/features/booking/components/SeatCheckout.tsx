@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { CheckoutRecovery, SeatMap, Selection } from "@/shared/contracts/booking";
 import type { Result } from "@/shared/contracts/result";
@@ -44,6 +44,8 @@ export function SeatCheckout({ initial, email, access, recovery, after }: Props)
   const [refreshing, setRefreshing] = useState(false);
   const inFlight = useRef(false);
   const revision = useRef(0);
+  const latestChoices = useRef(chosen);
+  useLayoutEffect(() => { latestChoices.current = chosen; }, [chosen]);
 
   const updateMap = useCallback(async () => {
     if (inFlight.current) return;
@@ -54,10 +56,11 @@ export function SeatCheckout({ initial, email, access, recovery, after }: Props)
       if (revision.current !== seq) return;
       if (result.ok) {
         const fresh = result.data;
-        const changed = Object.entries(chosen).some(([id, category]) => {
+        const changed = Object.entries(latestChoices.current).some(([id, category]) => {
           const previousSeat = map.seats.find(s => s.id === Number(id));
           const currentSeat = fresh.seats.find(s => s.id === Number(id));
-          if (previousSeat?.state !== currentSeat?.state || previousSeat?.typeId !== currentSeat?.typeId) return true;
+          if (previousSeat?.state !== currentSeat?.state || previousSeat?.typeId !== currentSeat?.typeId ||
+              previousSeat?.row !== currentSeat?.row || previousSeat?.number !== currentSeat?.number) return true;
           const previous = map.offers.find(o => o.typeId === previousSeat?.typeId && o.categoryId === category);
           const current = fresh.offers.find(o => o.typeId === currentSeat?.typeId && o.categoryId === category);
           return previous?.price !== current?.price || previous?.fee !== current?.fee;
@@ -71,7 +74,7 @@ export function SeatCheckout({ initial, email, access, recovery, after }: Props)
       else setMessage(result.error.message);
     } catch { if (revision.current === seq) setMessage("Could not refresh availability. Check your connection and refresh seats."); }
     finally { if (revision.current === seq) setRefreshing(false); }
-  }, [initial.movieId, initial.showtimeId, chosen, map]);
+  }, [initial.movieId, initial.showtimeId, map]);
 
   useEffect(() => {
     const refresh = () => { if (!document.hidden) void updateMap(); };
@@ -86,7 +89,8 @@ export function SeatCheckout({ initial, email, access, recovery, after }: Props)
   for (const seat of map.seats) {
     if (!selected.has(seat.id) || seat.state !== "Available") continue;
     const offer = map.offers.find(o => o.typeId === seat.typeId && o.categoryId === chosen[seat.id]);
-    if (offer) selections.push({ seatId: seat.id, categoryId: offer.categoryId, price: offer.price, fee: offer.fee });
+    if (offer) selections.push({ seatId: seat.id, row: seat.row, number: seat.number, typeId: seat.typeId,
+      categoryId: offer.categoryId, price: offer.price, fee: offer.fee });
   }
   const totals = ticketTotals(selections);
   const complete = selections.length > 0 && selections.length === selected.size;

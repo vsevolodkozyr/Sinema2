@@ -20,7 +20,8 @@ const validation = load(base + "validation.ts", imports);
 const lifecycle = load(base + "lifecycle.ts", imports);
 const start = new Date("2031-07-14T20:00:00Z");
 const before = new Date("2031-07-14T19:00:00Z");
-const selections = (...ids) => ids.map(seatId => ({ seatId, categoryId: 4, price: "10.10", fee: "0.20" }));
+const selections = (...ids) => ids.map(seatId => ({ seatId, row: "A", number: seatId, typeId: 2,
+  categoryId: 4, price: "10.10", fee: "0.20" }));
 const input = (...ids) => ({ showtimeId: 8, movieId: 1, slotRevision: common.revision([2, 7, start.toISOString()]),
   selections: selections(...ids), contactEmail: "qa@example.test", afterBookingId: 0 });
 const hasCode = code => e => e.code === code;
@@ -100,7 +101,15 @@ function fixture() {
           startsAt:start, deadline:new Date(Math.min(+start,+b.createdAt+600000)), serverNow:state.now}))];
       if (sql.startsWith("SELECT t.ticket_id id") || sql.startsWith("SELECT ticket_id,status FROM ticket"))
         return [tickets.filter(t => t.booking === args[0]).map(t => ({...t, ticket_id:t.id, rowLabel:"A", seatNumber:t.seat}))];
-      if (sql.startsWith("SELECT (st.status=")) return [[{eligible:state.active && start > state.now}]];
+      if (sql.startsWith("SELECT (st.status=")) {
+        assert.match(sql, /b\.booking_id<>own\.booking_id AND b\.showtime_id=st\.showtime_id/);
+        const [id] = args;
+        const seats = new Set(tickets.filter(t => t.booking === id).map(t => t.seat));
+        const competingClaim = tickets.some(t => t.booking !== id && seats.has(t.seat) &&
+          (["Active","Used"].includes(t.status) || (t.status === "Reserved" &&
+            bookings.some(b => b.id === t.booking && b.status === "Pending" && !due(b)))));
+        return [[{eligible:state.active && start > state.now, competingClaim}]];
+      }
       if (sql.startsWith("UPDATE booking SET status='Paid'") || sql.startsWith("UPDATE booking b JOIN showtime")) {
         if (state.atPayment) state.now = state.atPayment;
         const b = bookings.find(b => b.id === args[0] && b.owner === args[1]);
@@ -126,9 +135,11 @@ function fixture() {
       throw Error("Unexpected statement in isolated fixture: " + sql);
     };
     return {
-      execute:run, query:run, beginTransaction:async () => {}, rollback:async () => calls.push("rollback"),
+      execute:run, query:run,
+      beginTransaction:async () => { data = structuredClone({ bookings:state.bookings, tickets:state.tickets }); },
+      rollback:async () => calls.push("rollback"),
       commit:async () => {
-        if (data) Object.assign(state,data);
+        if (finish) Object.assign(state,data);
         if (state.commitLost) { state.commitLost = false; throw Error("Lost acknowledgement"); }
       },
       release:() => finish?.(),
@@ -138,8 +149,39 @@ function fixture() {
   const real = { ...imports, "@/server/db/catalogue-transaction": tx };
   const maps = load(base + "availability.ts", real);
   const service = load(base + "booking.service.ts", { ...real, "./availability":maps, "./validation":validation, "./lifecycle":lifecycle });
-  return {state, calls, ...service};
+  return {state, calls, ...maps, ...service};
 }
+
+test("checkout actions carry a public seat quote through reservation, payment and receipt reload", async () => {
+  const f = fixture();
+  const actions = load("src/features/booking/actions.ts", {
+    "next/cache":{revalidatePath:() => {}},
+    "@/server/modules/auth":{requireClient:async () => ({user:{id:"3"}})},
+    "@/server/errors/handleError":{handleError:e => e.toResponse()},
+    "@/server/modules/booking/validation":validation,
+    "@/server/modules/booking/availability":f,
+    "@/server/modules/booking/booking.service":f,
+  });
+  const layout = await actions.refreshSeats(1,8);
+  assert.equal(layout.ok,true);
+  const seat = layout.data.seats.find(s => s.state === "Available");
+  const offer = layout.data.offers.find(o => o.typeId === seat.typeId);
+  const recovery = await actions.checkCheckout(8,null);
+  assert.equal(recovery.ok,true);
+  const held = await actions.reserveSeats({
+    movieId:1, showtimeId:8, afterBookingId:recovery.data.latestId, slotRevision:layout.data.slotRevision,
+    contactEmail:"qa@example.test", selections:[{seatId:seat.id,row:seat.row,number:seat.number,typeId:seat.typeId,
+      categoryId:offer.categoryId,price:offer.price,fee:offer.fee}],
+  });
+  assert.equal(held.ok,true);
+  const id = held.data.bookingId;
+  assert.equal((await actions.checkBooking(id)).data.status,"Pending");
+  assert.equal((await actions.refreshSeats(1,8)).data.seats[0].state,"Reserved");
+  const purchase = await actions.payBooking(id);
+  assert.equal(purchase.data.status,"Paid");
+  assert.deepEqual((await actions.checkBooking(id)).data,purchase.data);
+  assert.equal((await actions.refreshSeats(1,8)).data.seats[0].state,"Sold");
+});
 
 test("same seat and overlapping groups commit exactly one whole booking under the simulated screening lock", async () => {
   for (const [a,b] of [[[1],[1]], [[1,2],[2,3]]]) {
@@ -180,6 +222,31 @@ test("a lost commit acknowledgement recovers by owner and cursor, and replay can
   await assert.rejects(f.reserve(3,input(2)),hasCode("CONFLICT"));
   await assert.rejects(f.ownedBooking(5,1,"pay"),hasCode("NOT_FOUND"));
   assert.equal(f.state.bookings.length,1);
+});
+
+test("relabelled, renumbered and retyped seats require review even when the offer is identical", async () => {
+  for (const change of [{row:"C"}, {number:8}, {typeId:3}]) {
+    const f = fixture();
+    const request = input(1,2);
+    Object.assign(request.selections[1], change);
+    const result = await f.reserve(3,request);
+    assert.equal(result.error.code,"CONFLICT");
+    assert.equal(result.map.seats.length,3);
+    assert.equal(f.state.bookings.length,0);
+    assert.equal(f.state.tickets.length,0);
+  }
+});
+
+test("payment refuses an existing competing claim and never reissues an incomplete paid receipt", async () => {
+  const f = fixture();
+  await f.reserve(3,input(1));
+  await f.reserve(5,input(2));
+  f.state.tickets[1].seat = 1; // inconsistent imported fixture
+  await assert.rejects(f.ownedBooking(3,1,"pay"),hasCode("SEAT_UNAVAILABLE"));
+  assert.ok(f.state.tickets.every(t => !t.code && t.status === "Reserved"));
+  f.state.bookings[0].status = "Paid";
+  await assert.rejects(f.ownedBooking(3,1,"read"),hasCode("INVALID_BOOKING_STATE"));
+  await assert.rejects(f.ownedBooking(3,1,"pay"),hasCode("INVALID_BOOKING_STATE"));
 });
 
 test("payment uses snapshots and returns the same committed codes after retries, collision and lost reply", async () => {
