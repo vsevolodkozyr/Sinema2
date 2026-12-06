@@ -21,7 +21,7 @@ import { useRouter } from "next/navigation";
 
 const nav = [
   { name: "Movies", href: "/movies" },
-  { name: "Cinemas", href: "/cinemas" },
+  { name: "Showtimes", href: "/showtimes" },
 ];
 
 export function Header() {
@@ -56,7 +56,7 @@ export function Header() {
           </div>
           <div className="flex min-w-0 rounded-[inherit] grow bg-black px-2 md:px-[24px] justify-end sm:justify-center items-center">
             <div className="flex min-w-0 items-center">
-              <Button size={"icon-xl-2"} variant={"text"} color={"base"}>
+              <Button render={<Link href="/movies" />} aria-label="Search movies" size={"icon-xl-2"} variant={"text"} color={"base"}>
                 <Search />
               </Button>
               <div className="px-[8px] sm:px-[32px] h-[26px] ">

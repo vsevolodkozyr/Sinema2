@@ -1,24 +1,10 @@
-// "use client";
+"use client";
 
-// import { Play } from "lucide-react";
-// import { useTrailerModal } from "@/lib/store/useTrailerModal";
+import { Play } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useTrailerModal } from "../store/useTrailerModal";
 
-// export function TrailerButton({
-//   videoId,
-//   title,
-// }: {
-//   videoId: string;
-//   title: string;
-// }) {
-//   const openTrailer = useTrailerModal((state) => state.openTrailer);
-//   return (
-//     <button
-//       type="button"
-//       onClick={() => openTrailer(videoId, title)}
-//       aria-label={`Watch trailer for ${title}`}
-//       className="inline-flex min-h-10 w-fit cursor-pointer items-center gap-2 text-sm font-semibold text-primary-300 hover:underline focus-visible:outline-2"
-//     >
-//       <Play className="size-3.5 fill-current" aria-hidden="true" /> Trailer
-//     </button>
-//   );
-// }
+export function TrailerButton({ id, title }: { id: string; title: string }) {
+  const open = useTrailerModal(state => state.openTrailer);
+  return <Button variant="outline" size="xl" iconLeft={Play} onClick={() => open(id, title)}>Watch trailer</Button>;
+}

@@ -5,6 +5,7 @@ import { isMovieDate } from "@/server/modules/movies/movie.validation";
 import { localTime } from "@/shared/screening-time";
 import type { ListParams, ScheduleChoices } from "@/shared/contracts/schedule";
 import { requireId, rows } from "./common";
+import { openForSales, seatIsFree } from "./availability";
 import { scheduleChoices } from "./showtime.repository";
 
 export const sortColumns = {
@@ -35,7 +36,7 @@ function dayBoundary(day: string, zone: string, next: boolean) {
   }
   return new Date(lo).toISOString().slice(0, -1).replace("T", " ");
 }
-export function listCriteria(p: ListParams, options: ScheduleChoices) {
+export function listCriteria(p: ListParams, options: { cinemas: Pick<ScheduleChoices["cinemas"][number], "id" | "timezone">[] }) {
   const q = single(p, "q"),
     match = single(p, "match") || "partial",
     sort = single(p, "sort") || "startAsc";
@@ -123,8 +124,6 @@ export function listCriteria(p: ListParams, options: ScheduleChoices) {
   };
 }
 
-// Shared with future reservation work. At the cutoff a pending hold no longer occupies a seat.
-export const reservationMinutes = 10;
 export function listSchedule(params: ListParams) {
   return catalogueTransaction(async (c) => {
     const options = await scheduleChoices(c);
@@ -134,14 +133,12 @@ export function listSchedule(params: ListParams) {
       `WITH selected AS (
       SELECT st.showtime_id id,st.starts_at,st.status,h.hall_id,DATE_ADD(st.starts_at,INTERVAL m.duration_minutes MINUTE) endsAt,
         m.title,ml.language_code language,c.name cinema,c.location,c.timezone,h.name hall,sc.name screen,
-        (st.status='Scheduled' AND st.starts_at>UTC_TIMESTAMP(3) AND ml.is_active AND h.is_active AND c.is_active) openForSales
+        (${openForSales}) openForSales
       FROM showtime st JOIN movie_language ml USING(movie_language_id) JOIN movie m USING(movie_id)
       JOIN hall h USING(hall_id) JOIN cinema c USING(cinema_id) JOIN screen_type sc USING(screen_type_id)${f.where}
     ), free_seats AS (
       SELECT st.id,s.seat_id,s.seat_type_id FROM selected st JOIN seat s USING(hall_id) WHERE s.is_active=1
-      AND NOT EXISTS (SELECT 1 FROM booking b JOIN ticket t USING(booking_id) WHERE b.showtime_id=st.id AND t.seat_id=s.seat_id
-        AND (t.status IN ('Active','Used') OR (t.status='Reserved' AND b.status='Pending' AND
-          b.created_at>UTC_TIMESTAMP(3)-INTERVAL ${reservationMinutes} MINUTE)))
+      AND ${seatIsFree("st.id")}
     ), offers AS (
       SELECT f.id,MIN(p.price+p.service_fee) priceFrom,COUNT(DISTINCT f.seat_id) available
       FROM free_seats f JOIN showtime_price p ON p.showtime_id=f.id AND p.seat_type_id=f.seat_type_id GROUP BY f.id

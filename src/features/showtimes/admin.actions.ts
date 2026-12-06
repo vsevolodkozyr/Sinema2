@@ -14,7 +14,9 @@ async function adminWrite<T>(work: () => Promise<T>): Promise<Result<T>> {
     const data = await work();
     try {
       revalidatePath("/admin", "layout");
-      revalidatePath("/movies/[id]/showtime", "page");
+      revalidatePath("/");
+      revalidatePath("/movies", "layout");
+      revalidatePath("/showtimes");
     } catch (error) {
       handleError(error);
     }

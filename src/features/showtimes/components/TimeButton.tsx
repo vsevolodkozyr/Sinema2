@@ -1,14 +1,10 @@
-import React from "react";
+import Link from "next/link";
+import type { PublicScreening } from "@/server/modules/schedule/discovery";
 
-interface Props extends React.ButtonHTMLAttributes<HTMLButtonElement> {}
-
-export function TimeButton({ ...props }: Props) {
-  return (
-    <button
-      className="typo-button-xl rounded-sm h-[36px] px-[10px] md:h-[42px] md:px-[20px]  flex items-center text-neutral-100 border border-neutral-500 bg-neutral-850 disabled:text-neutral-400 disabled:bg-neutral-700"
-      {...props}
-    >
-      8:10 PM
-    </button>
-  );
+export function TimeButton({ show }: { show: PublicScreening }) {
+  return show.unavailable ? <button disabled className="rounded-sm border border-neutral-700 px-4 py-2 text-neutral-300">
+    {show.unavailable}
+  </button> : <Link className="rounded-sm bg-primary-500 px-4 py-2 font-semibold text-primary-foreground"
+    aria-label={`Select ${show.title} at ${show.cinema}, ${show.hall}`}
+    prefetch={false} href={`/movies/${show.movieId}/showtime/${show.id}`}>Select screening</Link>;
 }

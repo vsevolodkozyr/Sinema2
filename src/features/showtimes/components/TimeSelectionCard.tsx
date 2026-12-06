@@ -1,28 +1,19 @@
-import { MapPin } from "lucide-react";
+import Link from "next/link";
 import { TimeButton } from "./TimeButton";
+import { localTime } from "@/shared/screening-time";
+import { languageName } from "@/shared/movie-code-directory";
+import type { PublicScreening } from "@/server/modules/schedule/discovery";
 
-export function TimeSelectionCard() {
-  return (
-    <div className="bg-neutral-900 rounded-sm p-[24px]">
-      <h6 className="text-[20px] mb-[15px] md:text-[24px]">
-        Regal Gallery Place
-      </h6>
-      <div className="flex mb-[10px] md:mb-[20px] gap-2 items-center">
-        <MapPin className="size-[20px] text-neutral-400 shrink-0" />
-        <p className="typo-body-m text-secondary-600 text-[14px] md:text-[16px]">
-          701 Seventh Street Northwest, Washington, DC
-        </p>
-      </div>
-      <h6 className="text-[18px] md:text-[20px] mb-2">Regal Gallery Place</h6>
-      <div className="flex gap-1 mb-6">
-        <p className="typo-body-m truncate">Reserved seating</p>
-        <span>|</span>
-        <p className="typo-body-m truncate">Closed caption</p>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <TimeButton disabled />
-        <TimeButton />
-      </div>
-    </div>
-  );
+export function TimeSelectionCard({ show, selected = false }: { show: PublicScreening; selected?: boolean }) {
+  const format = (iso: string) => localTime(iso, show.timezone).replace("T", " ").slice(0, 16);
+  const start = format(show.start), end = format(show.end);
+  return <article className="grid content-start justify-items-start gap-2 rounded-sm border border-neutral-700 bg-neutral-900 p-5">
+    <h2 className="font-manrope text-xl font-bold"><Link href={`/movies/${show.movieId}`}>{show.title}</Link></h2>
+    <p className="font-semibold text-primary-200"><time dateTime={show.start}>{start}</time> – <time dateTime={show.end}>
+      {end.slice(0, 10) === start.slice(0, 10) ? end.slice(11) : end}</time> · {show.timezone}</p>
+    <p>{show.cinema} · {show.hall} · {show.screen} · {languageName(show.language)}</p>
+    <p className="text-sm text-neutral-300">{show.address} · {show.location}</p>
+    <p className="mt-2">{show.priceFrom !== null && <>From {show.priceFrom} including fee · </>}{show.available} selectable seats</p>
+    {selected ? <p role="status">{show.unavailable ?? "Seat selection will be available when booking opens."}</p> : <TimeButton show={show} />}
+  </article>;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { movieCollections } from "../catalog";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useTransition, type FormEvent } from "react";
@@ -8,7 +9,7 @@ import { Input, inputVariants } from "@/components/ui/input";
 import type { MovieParamsDto } from "@/server/modules/movies/movie.types";
 import type { MovieSearchParams } from "@/server/modules/movies/movie.filters";
 
-export function MovieFilters({ params, options }: { params: MovieSearchParams; options: MovieParamsDto }) {
+export function MovieFilters({ params, options, path = "/admin/movies" }: { params: MovieSearchParams; options: MovieParamsDto; path?: "/movies" | "/admin/movies" }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
@@ -19,7 +20,7 @@ export function MovieFilters({ params, options }: { params: MovieSearchParams; o
     for (const [key, value] of new FormData(event.currentTarget)) {
       if (typeof value === "string" && value) query.append(key, value);
     }
-    startTransition(() => router.push(`/admin/movies?${query}`, { scroll: false }));
+    startTransition(() => router.push(`${path}?${query}`, { scroll: false }));
   }
 
   function values(key: string) {
@@ -28,7 +29,12 @@ export function MovieFilters({ params, options }: { params: MovieSearchParams; o
   }
 
   return (
-    <form method="get" action="/admin/movies" onSubmit={submit} aria-busy={pending} className="grid gap-5 rounded-sm border border-neutral-700 bg-neutral-900 p-4 sm:p-6">
+    <form method="get" action={path} onSubmit={submit} aria-busy={pending} className="grid gap-5 rounded-sm border border-neutral-700 bg-neutral-900 p-4 sm:p-6">
+      {path === "/movies" && <label className="grid gap-1.5">Collection
+        <select name="collection" defaultValue={values("collection")[0] ?? "all"} className={inputVariants()}>
+          {Object.entries(movieCollections).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select>
+      </label>}
       <div className="grid items-end gap-4 md:grid-cols-[2fr_1fr_1fr]">
         <label className="grid gap-1.5">Movie title
           <Input name="q" type="search" defaultValue={values("q")[0]} maxLength={255} placeholder="Search the repertoire" />
@@ -67,7 +73,7 @@ export function MovieFilters({ params, options }: { params: MovieSearchParams; o
         </fieldset>
       ))}
       <div className="flex items-center gap-5 border-t border-neutral-700 pt-4">
-        <Button type="submit" size="xl" disabled={pending}>{pending ? "Searching…" : "Apply filters"}</Button><Link href="/admin/movies" className="text-sm underline" onClick={event => event.currentTarget.closest("form")?.reset()}>Clear filters</Link>
+        <Button type="submit" size="xl" disabled={pending}>{pending ? "Searching…" : "Apply filters"}</Button><Link href={path} className="text-sm underline" onClick={event => event.currentTarget.closest("form")?.reset()}>Clear filters</Link>
       </div>
     </form>
   );

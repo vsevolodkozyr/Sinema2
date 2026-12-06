@@ -1,3 +1,5 @@
+"use client";
+
 import { ArrowRight } from "lucide-react";
 import { Container } from "./layouts/Container";
 import { Button } from "./ui/button";
@@ -27,10 +29,11 @@ export function MainHero() {
             <Button
               className={"w-full sm:w-auto"}
               size={"xl-2"}
+              render={<a href="/showtimes" />}
               variant={"outline"}
               color={"base"}
             >
-              Find Cinema
+              Find showtimes
             </Button>
           </div>
         </Container>

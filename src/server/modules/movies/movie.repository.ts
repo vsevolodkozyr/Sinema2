@@ -1,48 +1,31 @@
 import "server-only";
+import type { MovieCollection } from "@/features/movies/catalog";
+import { bookableMovie } from "../schedule/availability";
 import { AppError } from "@/server/errors/AppError";
 import { db } from "../../db/db";
 import type { ResultSetHeader, RowDataPacket } from "mysql2";
 import { MOVIES_PER_PAGE, movieSorts, type MovieFilters } from "./movie.filters";
-import type { AdminMovieRow, CreateMovieInput, IMovieCardRaw, MovieParamsRaw } from "./movie.types";
+import type { AdminMovieRow, CreateMovieInput, MovieParamsRaw } from "./movie.types";
 
 export const movieRepository = {
-  async findCards({
-    limit,
-    offset,
-    released = true,
-  }: {
-    limit: number;
-    offset: number;
-    released: boolean;
-  }) {
-    const today = new Date().toISOString().substring(0, 10);
-    const [rows] = await db.query<RowDataPacket[]>(
-      `SELECT m.movie_id,
-       m.title,
-       m.poster_url,
-       m.duration_minutes,
-       m.trailer_url,
-       DATE_FORMAT(m.release_date, '%Y-%m-%d') AS release_date,
-       ar.code AS age_rating,
-       COALESCE((
-         SELECT JSON_ARRAYAGG(g.name)
-           FROM movie_genre as mg
-           JOIN genre g ON g.genre_id = mg.genre_id
-          WHERE mg.movie_id = m.movie_id
-       ), JSON_ARRAY()) AS genres
-  FROM movie as m
-  LEFT JOIN age_rating as ar ON ar.age_rating_id = m.age_rating_id
-  WHERE m.release_date ${released ? "<=" : ">"} ?
- ORDER BY m.movie_id
- LIMIT ? OFFSET ?;`,
-      [today, limit, offset],
-    );
-    return rows as IMovieCardRaw[];
+  async listAdminMovies(filters: MovieFilters) {
+    return movieRepository.listMovies(filters);
   },
 
-  async listAdminMovies(filters: MovieFilters) {
+  async listMovies(filters: MovieFilters, catalogue?: { collection: MovieCollection; movieId?: number }) {
     const clauses: string[] = [];
     const args: (string | number)[] = [];
+    if (catalogue) {
+      clauses.push("EXISTS (SELECT 1 FROM movie_language visible WHERE visible.movie_id=m.movie_id AND visible.is_active=1)");
+      if (catalogue.collection === "now-playing") {
+        clauses.push("m.release_date <= UTC_DATE()", bookableMovie);
+      }
+      if (catalogue.collection === "coming-soon") clauses.push("m.release_date > UTC_DATE()");
+      if (catalogue.movieId !== undefined) {
+        clauses.push("m.movie_id = ?");
+        args.push(catalogue.movieId);
+      }
+    }
     if (filters.title) {
       if (filters.match === "exact") {
         clauses.push("m.title = ?");
@@ -81,12 +64,12 @@ export const movieRepository = {
        ), movie_page AS (
          SELECT m.movie_id FROM matches m ORDER BY ${order} LIMIT ? OFFSET ?
        )
-       SELECT tally.total, m.movie_id, m.title, m.poster_url, m.trailer_url, m.duration_minutes,
+       SELECT tally.total, ${catalogue?.movieId ? "m.description," : ""} m.movie_id, m.title, m.poster_url, m.trailer_url, m.duration_minutes,
               DATE_FORMAT(m.release_date, '%Y-%m-%d') AS release_date, ar.code AS age_rating,
               COALESCE((SELECT JSON_ARRAYAGG(g.name) FROM movie_genre mg JOIN genre g ON g.genre_id = mg.genre_id
                         WHERE mg.movie_id = m.movie_id), JSON_ARRAY()) AS genres,
               COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT('code', ml.language_code, 'active', ml.is_active))
-                        FROM movie_language ml WHERE ml.movie_id = m.movie_id), JSON_ARRAY()) AS languages,
+                        FROM movie_language ml WHERE ml.movie_id = m.movie_id ${catalogue ? "AND ml.is_active=1" : ""}), JSON_ARRAY()) AS languages,
               COALESCE((SELECT JSON_ARRAYAGG(mc.country_code) FROM movie_country mc
                         WHERE mc.movie_id = m.movie_id), JSON_ARRAY()) AS countries
        FROM (SELECT COUNT(*) AS total FROM matches) tally
@@ -98,7 +81,7 @@ export const movieRepository = {
     );
     return {
       total: Number(result[0].total),
-      rows: result.filter(row => row.movie_id !== null) as AdminMovieRow[],
+      rows: result.filter(row => row.movie_id !== null) as (AdminMovieRow & { description?: string | null })[],
     };
   },
 

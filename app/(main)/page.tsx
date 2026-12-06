@@ -1,36 +1,22 @@
-"use client";
-
 import { MainHero } from "@/components/MainHero";
 import { MoviesSection } from "@/features/movies/components/MoviesSection";
 import { Container } from "@/components/layouts/Container";
-import { useGetCards } from "@/features/movies/hooks/useCards";
+import { movieService } from "@/server/modules/movies";
 
-export default function Page() {
-  const currentlyCinema = useGetCards(true);
-  const currentlyInCinema = currentlyCinema.data;
+export const dynamic = "force-dynamic";
 
-  const releaseCinema = useGetCards(false);
-  const releaseInCinema = releaseCinema.data;
-  return (
-    <div>
-      <MainHero />
-      <Container>
-        <div id="movies" className="flex flex-col gap-[100px] pt-10">
-          <MoviesSection
-            title="Currently in cinemaaaaaaa"
-            description="Discover the latest movies now playing in cinemas — Book your
-            tickets today!"
-            movies={currentlyInCinema}
-            state={currentlyCinema}
-          />
-          <MoviesSection
-            title="Soon upcoming!"
-            description="Nearly release soon!"
-            movies={releaseInCinema}
-            state={releaseCinema}
-          />
-        </div>
-      </Container>
-    </div>
-  );
+export default async function Page() {
+  const [playing, upcoming] = await Promise.all([
+    movieService.listPublicMovies({ collection: "now-playing" }),
+    movieService.listPublicMovies({ collection: "coming-soon", sort: "releaseAsc" }),
+  ]);
+  return <>
+    <MainHero />
+    <Container className="pb-12">
+      <div id="movies" className="grid gap-14 pt-10">
+        <MoviesSection collection="now-playing" movies={playing.movies} />
+        <MoviesSection collection="coming-soon" movies={upcoming.movies} />
+      </div>
+    </Container>
+  </>;
 }

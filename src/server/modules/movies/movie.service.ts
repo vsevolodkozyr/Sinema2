@@ -1,3 +1,4 @@
+import { movieCollections, type MovieCollection } from "@/features/movies/catalog";
 import { adminMovieDTO, movieCardDTO, movieParamsMapping } from "./movie.dto";
 import { movieRepository } from "./movie.repository";
 import { parseMovieFilters, type MovieSearchParams } from "./movie.filters";
@@ -6,9 +7,19 @@ import { loadCodeDirectory } from "@/shared/movie-code-directory";
 import { AppError } from "@/server/errors/AppError";
 
 export const movieService = {
-  async getCards(params: { limit: number; offset: number; released: boolean }) {
-    const data = await movieRepository.findCards(params);
-    return data.map(movieCardDTO);
+  async listPublicMovies(params: MovieSearchParams) {
+    const collection = params.collection || "all";
+    if (typeof collection !== "string" || !Object.hasOwn(movieCollections, collection))
+      throw new AppError("VALIDATION_ERROR", "Choose a listed collection.");
+    const filters = parseMovieFilters(params);
+    const { rows, total } = await movieRepository.listMovies(filters, { collection: collection as MovieCollection });
+    return { movies: rows.map(movieCardDTO), total, page: filters.page };
+  },
+
+  async publicMovie(movieId: number) {
+    const { rows } = await movieRepository.listMovies(parseMovieFilters({}), { collection: "all", movieId });
+    const row = rows[0];
+    return row ? { ...adminMovieDTO(row), description: row.description ?? null } : null;
   },
 
   async listAdminMovies(params: MovieSearchParams) {

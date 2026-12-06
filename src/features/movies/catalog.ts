@@ -1,34 +1,20 @@
-// export const movieCollections = {
-//   "now-playing": {
-//     title: "Now playing",
-//     empty: "New listings will appear here when films are released.",
-//   },
-//   "coming-soon": {
-//     title: "Coming soon",
-//     empty: "New release dates will appear here as films are announced.",
-//   },
-// } as const;
+export const movieCollections = {
+  all: "All movies",
+  "now-playing": "Now playing",
+  "coming-soon": "Coming soon",
+} as const;
 
-// export type MovieCollection = keyof typeof movieCollections;
+export type MovieCollection = keyof typeof movieCollections;
 
-// export function catalogHref(collection: MovieCollection, page = 1) {
-//   const params = new URLSearchParams();
-//   if (collection !== "now-playing") params.set("collection", collection);
-//   if (page > 1) params.set("page", String(page));
-//   return params.size ? `/movies?${params}` : "/movies";
-// }
-
-// export const collectionLinks = (
-//   Object.keys(movieCollections) as MovieCollection[]
-// ).map((collection) => ({
-//   name: movieCollections[collection].title,
-//   href: catalogHref(collection),
-//   collection,
-// }));
-
-// export const releaseDateLabel = new Intl.DateTimeFormat("en", {
-//   month: "short",
-//   day: "numeric",
-//   year: "numeric",
-//   timeZone: "UTC",
-// });
+export function discoveryHref(path: string, params: Record<string, string | string[] | undefined>,
+  changes: Record<string, string | null>) {
+  const query = new URLSearchParams();
+  for (const [key, values] of Object.entries(params)) {
+    if (values !== undefined) for (const value of [values].flat()) if (value) query.append(key, value);
+  }
+  for (const [key, value] of Object.entries(changes)) {
+    if (value === null) query.delete(key);
+    else query.set(key, value);
+  }
+  return query.size ? path + "?" + query : path;
+}

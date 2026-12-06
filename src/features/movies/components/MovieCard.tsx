@@ -1,4 +1,6 @@
-import { IMovieCard } from "@/server/modules/movies";
+"use client";
+
+import type { IMovieCard } from "@/server/modules/movies";
 import { Duration } from "../../../components/ui/Duration";
 import { PGRating } from "./PGRating";
 import { MoviePoster } from "./MoviePoster";
@@ -75,9 +77,8 @@ export function MovieCard({
           <Button
             render={<Link href={moviePageUrl}></Link>}
             variant={released ? "primary" : "text"}
-            disabled={!released}
           >
-            Book Now
+            Movie details
           </Button>
           <Button
             disabled={!trailerId}

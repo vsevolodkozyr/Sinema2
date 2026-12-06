@@ -13,6 +13,8 @@ async function change<T>(id: number, work: () => Promise<T>): Promise<Result<T>>
     const data = await work();
     try {
       revalidatePath("/admin/showtimes", "layout");
+      revalidatePath("/movies", "layout");
+      revalidatePath("/showtimes");
       for (const path of ["/", "/movies", `/movies/${id}`, `/movies/${id}/showtime`, "/admin/movies", `/admin/movies/${id}/edit`]) revalidatePath(path);
     } catch (error) { handleError(error); }
     return { ok: true, data };

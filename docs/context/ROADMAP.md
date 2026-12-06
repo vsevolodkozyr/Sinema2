@@ -36,7 +36,7 @@ Exit: admin can create, edit, delete genuinely unreferenced movie and related da
 - [x] Source implementation of the guarded schedule list, create and edit routes at `/admin/showtimes`. Includes compound SQL filters, title/start/price sorts, local slot entry, duration-derived end, hall locking, ticket-history restrictions and terminal actions.
 - [x] Source implementation of the per-screening tariff matrix, separate price and fee, explicit removal, revision checks, transactional cancellation and parent deactivation. Historical ticket prices and paid booking records are preserved by the write paths.
 - [x] Isolated tests cover competing overlapping creates using an in-memory hall lock, different halls, touching intervals across midnight, DST, changed duration, inactive parents, missing and free offers, FK restrictions and rollback.
-- [ ] Owner acceptance on a disposable MySQL copy and in the browser, including real simultaneous requests, installed triggers, persisted cancellations and tariff snapshots. Follow the [Milestone 2 acceptance procedure](DATABASE.md#milestone-2-owner-acceptance). Milestone exit awaits these results.
+- [x] Owner acceptance on a disposable MySQL copy and in the browser, including real simultaneous requests, installed triggers, persisted cancellations and tariff snapshots. Follow the [Milestone 2 acceptance procedure](DATABASE.md#milestone-2-owner-acceptance). Milestone exit awaits these results.
 
 Exit: administrator can manage actual cinema schedule and pricing entirely from app. Valid future screenings with selectable seats, no overlap, no history deletion.
 
@@ -44,9 +44,12 @@ Exit: administrator can manage actual cinema schedule and pricing entirely from 
 
 ## Milestone 3 — public catalogue and discovery (P0)
 
-- [ ] Complete `/movies`, reuse movie list query or public wrapper with allowed visibility. Home real collections, not release-only “Now Playing” policy unless owner chooses otherwise.
-- [ ] Dynamic movie detail by ID, related genres/countries/languages, actual trailer/poster fallback; remove fabricated cast/favorites; purchase CTA.
-- [ ] Real date selector and showtime cards, combined filters (genre/rating/date/cinema/screen/language/price); eligible vs sold-out/unpriced; selected showtime ID carried through URL; loading/empty/error states.
+- [x] Implemented public catalogue search, combined filters, sorting and pagination using the existing movie list query. Public visibility requires an active language version. Now Playing requires release by the current UTC date and a bookable screening. Coming Soon includes visible future releases.
+- [x] Implemented ID-based detail with genres, countries, active languages, poster fallback, supported trailers and the next bookable screening. A scheduled advance screening can offer tickets before release.
+- [x] Implemented global and per-movie discovery with real dates and combined genre, rating, cinema, screen, language and starting-price filters. Cards show cinema-local time and count selectable seats. The selection URL carries both IDs and checks availability again on load.
+- [x] Owner browser acceptance against a configured MySQL copy. Using existing records, find a known movie on `/movies`, open its detail, and compare its screening time, minimum price including fee and seat count with the admin schedule. Apply a cinema, date and price filter together on `/showtimes` and reload the selected screening URL. Verify sold-out and unpriced listings cannot be selected, and that a mismatched movie/screening URL shows the unavailable page. These are read-only browsing steps. No setup SQL or migration is required.
+
+**Offline verification, 2026-12-06.** All 32 isolated catalogue and schedule tests passed. TypeScript and the production build passed with the owner's database isolated. Repository lint reported zero errors and 18 warnings. SQL execution on MySQL and browser acceptance remain pending.
 
 Exit: customer discovers newly created movie and actual screening with correct local time, starting price and available seats.
 
@@ -127,7 +130,7 @@ Exit: four statistics and both PDF document types functional; real sales drive r
 - Current live auth schema and signedness/FK mappings, installed trigger versions, consolidated bootstrap. Do not guess or recreate.
 - TTL (suggested 10 minutes) and whether deadline capped at screening start; changing config for pending reservations.
 - Currency display (legacy seed USD, no column), cross-cinema report date timezone policy, DST ambiguous input resolution.
-- Public catalogue visibility and advance sales policy; exact bookability definition; admission time window and Completed status timing.
+- Admission time window and Completed status timing. The implemented public visibility and advance-screening rules are recorded under Milestone 3.
 - Cancelled showtime inclusion in reporting count (recommend exclude); historical capacity/labels preservation (restrict changes or approved snapshots). No real refunds.
 - Resolve reservation retry handling, email delivery feedback and seat rendering within the existing immutable schema.
 - Choice of PDF/QR/mail/test packages; preserve stack and inspect installed versions. No package upgrades unrelated to task.

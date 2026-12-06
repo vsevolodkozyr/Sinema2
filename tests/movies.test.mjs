@@ -26,9 +26,25 @@ const movie = {
 
 function repository(db) {
   return load(movies + "movie.repository.ts", {
-    "server-only": {}, "../../db/db": { db }, "./movie.filters": filters, "@/server/errors/AppError": errors,
+    "../schedule/availability": load("src/server/modules/schedule/availability.ts"), "server-only": {}, "../../db/db": { db }, "./movie.filters": filters, "@/server/errors/AppError": errors,
   }).movieRepository;
 }
+
+test("public collections constrain visibility in SQL and direct detail binds its movie ID", async () => {
+  const calls = [];
+  const repo = repository({ execute: async (sql, args) => { calls.push({ sql, args }); return [[{ total: 0, movie_id: null }]]; } });
+  for (const collection of ["all", "now-playing", "coming-soon"]) {
+    await repo.listMovies(filters.parseMovieFilters({}), { collection });
+  }
+  await repo.listMovies(filters.parseMovieFilters({}), { collection: "all", movieId: 37 });
+  for (const { sql } of calls) assert.match(sql, /visible\.is_active=1/);
+  assert.doesNotMatch(calls[0].sql, /UTC_DATE/);
+  assert.match(calls[1].sql, /release_date <= UTC_DATE\(\)/);
+  assert.match(calls[1].sql, /p.showtime_id=st.showtime_id/);
+  assert.match(calls[2].sql, /release_date > UTC_DATE\(\)/);
+  assert.match(calls[3].sql, /m.description/);
+  assert.equal(calls[3].args[0], 37);
+});
 
 test("movie validation rejects malformed payloads and reports invalid fields together", () => {
   for (const input of [null, [], 42]) {
@@ -101,7 +117,7 @@ function creation({ missingGenre = false, failInsert, dbCode, failCommit, loadDi
   };
   const db = { getConnection: async () => { calls.push("acquire"); return connection; } };
   const movieService = load(movies + "movie.service.ts", {
-    "./movie.dto": dto, "./movie.repository": { movieRepository: repository(db) },
+    "@/features/movies/catalog": load("src/features/movies/catalog.ts"), "./movie.dto": dto, "./movie.repository": { movieRepository: repository(db) },
     "./movie.filters": filters, "./movie.validation": validation, "@/server/errors/AppError": errors,
     "@/shared/movie-code-directory": { loadCodeDirectory: loadDirectory ?? (async kind => kind === "countries" ? { UA: {} } : { uk: {} }) },
   }).movieService;

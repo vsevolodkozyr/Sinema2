@@ -13,6 +13,8 @@ export async function saveReference(kind: ReferenceKind, change: ReferenceChange
     await changeReference(kind, change);
     try {
       revalidatePath("/admin/cinemas");
+      revalidatePath("/movies", "layout");
+      revalidatePath("/showtimes");
       revalidatePath("/admin/showtimes", "layout");
       for (const path of ["/admin/references", "/admin/movies", "/admin/movies/new", "/", "/movies"]) revalidatePath(path);
     } catch (error) { handleError(error); }

@@ -52,6 +52,37 @@ const showRevision = (r) =>
     tickets: r.tickets,
   });
 
+test("public discovery binds compound filters and distinguishes free, unpriced and sold-out results", async () => {
+  const calls = [];
+  const instant = new Date("2031-07-14T23:30:00Z");
+  const row = { starts_at: instant, endsAt: instant, movieId: 7, capacity: 4, title: "Test", total: 3 };
+  const db = { execute: async (sql, args) => {
+    calls.push({ sql, args });
+    return [[
+      { ...row, id: 8, priced: 2, available: 2, priceFrom: "0.00" },
+      { ...row, id: 9, priced: 2, available: 0, priceFrom: null },
+      { ...row, id: 10, priced: 0, available: 0, priceFrom: null },
+    ]];
+  }};
+  const d = load(base + "discovery.ts", { ...deps, "./availability": load(base + "availability.ts"),
+    "./list": fixture().list, "@/server/db/db": { db }, "@/shared/screening-time": time, "@/server/modules/movies/movie.service": {} });
+  const f = d.discoveryCriteria({ date: "2030-07-14", cinema: "1", screen: "2", genre: "3", rating: "4",
+    language: "uk", min: "0", max: "10.50", page: "2" }, [{ id: 1, timezone: "Europe/Kyiv" }]);
+  const { shows } = await d.publicScreenings(f, { movieId: 7 });
+  assert.deepEqual(calls[0].args, [7, "4", "3", 1, 2, "uk", "2030-07-13 21:00:00.000", "2030-07-14 21:00:00.000",
+    "0", "10.50", "20", "20"]);
+  assert.match(calls[0].sql, /EXISTS \(SELECT 1 FROM movie_genre/);
+  assert.match(calls[0].sql, /MIN\(p.price\+p.service_fee\)/);
+  assert.match(calls[0].sql, /b.created_at>UTC_TIMESTAMP\(3\)-INTERVAL 10 MINUTE/);
+  assert.deepEqual(shows.map(s => [s.priceFrom, s.unavailable]), [["0.00", null], [null, "Sold out"], [null, "Tickets not priced yet"]]);
+  for (const params of [{ genre: "1e2" }, { rating: ["2","3"] }, { date: "2030-02-30" }, { min: "4", max: "0" }]) {
+    assert.throws(() => d.discoveryCriteria(params, []), { code: "VALIDATION_ERROR" });
+  }
+  await d.publicScreenings(d.discoveryCriteria({}, []), { movieId: 7, showtimeId: 9 });
+  assert.match(calls[1].sql, /ml.movie_id=\? AND st.showtime_id=\?/);
+  assert.deepEqual(calls[1].args, [7, 9, "1", "0"]);
+});
+
 // Interpret the expected statements with an in-memory hall mutex. Unknown SQL fails closed.
 function fixture({ record = show, override = () => undefined } = {}) {
   const calls = [],
@@ -134,7 +165,7 @@ function fixture({ record = show, override = () => undefined } = {}) {
   const venues = load(base + "venues.ts", imports);
   const repository = load(base + "showtime.repository.ts", { ...imports, "./venues": venues });
   const service = load(base + "showtime.service.ts", { ...imports, "./showtime.repository": repository });
-  const list = load(base + "list.ts", { ...imports, "./showtime.repository": repository });
+  const list = load(base + "list.ts", { ...imports, "./availability": load(base + "availability.ts"), "./showtime.repository": repository });
   return { service, venues, list, calls, slots };
 }
 test("local scheduling preserves milliseconds and rejects invalid zones, skipped and repeated wall times", () => {

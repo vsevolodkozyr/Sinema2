@@ -7,9 +7,6 @@ import type { CreateMovieInput, MovieParamsDto } from "@/server/modules/movies/m
 import type { Result } from "@/shared/contracts/result";
 import { revalidatePath } from "next/cache";
 
-export const getCards = async (released: boolean = false) => {
-  return await movieService.getCards({ limit: 10, offset: 0, released });
-};
 export const getMovieParams = async (): Promise<Result<MovieParamsDto>> => {
   try {
     await requireAdmin();
