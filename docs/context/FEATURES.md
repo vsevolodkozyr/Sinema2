@@ -77,9 +77,13 @@ Ticket PDF (KT1 required): real PDF and scannable QR encoding random ticket_code
 
 ## 9. Four SQL-driven reports (mandatory)
 
-All administrator-only, use period defined by **showtime.starts_at**, not booking.created_at, issue/admission time. Sales predicate `b.status='Paid' AND t.status IN ('Active','Used')`. Cancelled tickets excluded even if Paid booking, no financial refund claim. Use UTC range `[from, toExclusive)` derived from explicitly selected date/timezone policy; require same-day interval works, invalid reversed range rejected. KT1 doesn't define cancelled/Completed inclusion in number of screenings; propose exclude Cancelled from occupancy/popularity to avoid treating invalidated screening as attendance, document decision. Include eligible screenings with zero sales and zero occupancy if capacity>0. Capacity = active seats for hall; zero capacity -> NULL/invalid, not NaN or fabricated 0%, exclude/flag from average. Historic capacity concern: restrict changes or approved snapshot, do not silently redefine. All calculations performed SQL-side using preaggregations; DTO formatting only. Return stable IDs and labels; grouping by ID avoids duplicate titles. No JSON mocks. Verify source of totals and date/time conversion.
+Every execution requires administrator authorization. The reporting date comes from **showtime.starts_at**. A sale requires `b.status='Paid' AND t.status IN ('Active','Used')`. Invalidated tickets are excluded. SQL computes statistics by stable identifiers and returns labels for display. Capacity comes from current active hall seats. A zero denominator yields NULL and is excluded from the movie mean. Layout changes outside the application can affect historical occupancy.
 
-### Query patterns (not tested executable migrations; adapt to exact live DDL)
+### Implemented reporting policy · 7 December 2026
+
+The owner selected UTC calendar dates and Scheduled/Completed showtimes for all four reports. The end date in the interface is inclusive. Each SQL statement uses an exclusive next-day bound. Revenue lists movies with valid sales. Occupancy and popularity include eligible zero-sale screenings. Popularity ranks by sold tickets, then mean occupancy descending and movie ID ascending. Category results include unused categories with a NULL share when no tickets qualify. Amounts use the seed's USD currency. The dashboard and PDF read the current sales population on each request. See the [query descriptions, fixtures and acceptance procedure](REPORT-ACCEPTANCE.md).
+
+### Calculation requirements
 
 Revenue: join ticket → booking → showtime → movie_language → movie, filter sales predicate and period. Group by movie_id,title, `COUNT(*)`, `SUM(t.price)`, `SUM(t.service_fee)`, `SUM(t.price+t.service_fee)`; sum totals across result (SQL or exact arithmetic). No join to genre/country multiplying ticket rows. Use actual snapshot prices, not tariff. Include zero revenue movie rows only if product policy requires. Required printable PDF includes period boundaries, movie, ticket count, sum price, sum fees, total and grand totals. Screen and PDF share report service; no fake chart-only result.
 

@@ -53,6 +53,8 @@ Higher-grade option: own coursework DB, implement all KT1 statistics and partial
 | 18 | Absence of dependents | movie with no scheduled screening, NOT EXISTS |
 | 19 | ALL/ANY | tariffs cheaper than ALL comparable tariffs in another hall; guard empty comparison set if meaningful |
 
+The four implemented Milestone 6 queries are in [queries.mjs](../../src/server/modules/reports/queries.mjs). The [reporting acceptance guide](REPORT-ACCEPTANCE.md) maps each business question to its tables, inputs, formula and outputs, and supplies executable SQL, independent control totals and PDF checks for the defense. Owner-run database results and print evidence are pending.
+
 Add occupancy, popularity and category share reports to lab even if beyond 19; prioritize assignment categories while ensuring all required reports included. No fake overlaps or expired payment inserted by bypassing integrity.
 
 ## Lab 4: 16 DDL/DML tasks (§4.4.1–16)

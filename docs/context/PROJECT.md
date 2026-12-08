@@ -23,7 +23,8 @@ Next.js 16.3.5 App Router, React/React DOM 19.2.8, TypeScript ^5, mysql2 ^3.24.6
 | Movie details | `app/(main)/movies/[id]/page.tsx`, `MovieHero.tsx` | Loads the visible movie and its associations by ID. Shows the next bookable screening and supported trailer. |
 | Showtime discovery | `app/(main)/showtimes`, `app/(main)/movies/[id]/showtime`, `src/server/modules/schedule/discovery.ts` | Global and per-movie date and price filters, local start/end times and live selectable seat counts. The selection URL rechecks both route IDs. |
 | Booking | `src/server/modules/booking`, `src/features/booking`, selected screening and `/checkout/[id]` routes, `scripts/expire-bookings.mjs` | SQL-backed seat selection, atomic holds, owner recovery, cancellation, expiry and simulated payment implemented. MySQL and browser acceptance are pending. |
-| Account/tickets/reports | No corresponding domain modules/routes in inspected tree | Required; implement after dependencies, not from scratch for auth. |
+| Account and tickets | `app/(main)/account`, `app/api/tickets/[id]/pdf`, `src/server/modules/booking` | Customer histories, ticket PDF and staff admission are implemented in the Milestone 5 baseline. |
+| Analytics | `app/admin/reports`, `app/api/reports/revenue/pdf`, `src/server/modules/reports`, `src/features/reports` | Four SQL statistics and printable box-office revenue use the same guarded service. Owner MySQL, browser and print acceptance is tracked in ROADMAP.md. |
 
 ## Existing patterns to continue
 

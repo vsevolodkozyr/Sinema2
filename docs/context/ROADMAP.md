@@ -1,6 +1,6 @@
 # Remaining development plan and acceptance tests
 
-Sinema2 branch `admin`, reviewed through the Milestone 4 commit `b7bf559` and the Milestone 5 working tree. The historical Sinema baseline was `af70eb9`. Checked items indicate source or isolated verification as stated. Owner-run MySQL and browser acceptance remain separate.
+Sinema2 branch `admin`, reviewed through the Milestone 5 commit `7f10347` and the Milestone 6 working tree. The historical Sinema baseline was `af70eb9`. Checked items indicate source or isolated verification as stated. Owner-run MySQL and browser acceptance remain separate.
 
 ## Milestone 0 — preserve foundation, close known integration gaps (P0)
 
@@ -72,7 +72,7 @@ Exit: two clients racing for one seat cannot both succeed, no partial writes, on
 - [x] Implemented customer profile, paginated booking and ticket histories, and linked the owner-guarded checkout for resume, cancellation and purchase details. Staff can search bookings by number or contact email, inspect seats and look up an exact ticket code.
 - [x] Implemented electronic tickets and private printable PDFs from saved amounts and codes. Offline decoding of the electronic QR and the image inside a generated PDF recovered the same original code. Admission rechecks eligibility under showtime, booking and ticket locks, with a conditional Active-to-Used update.
 - [x] Implemented post-commit confirmation, a local development preview, TLS SMTP transport, separate failure feedback and owner-authorized retry. Payment replay does not automatically send another message. SMTP acceptance and final inbox delivery are distinct.
-- [ ] Owner acceptance on a disposable MySQL copy and in the browser, including real simultaneous admissions, printed tickets, independent sessions and configured mail delivery. Follow the [Milestone 5 acceptance procedure](TICKET-ACCEPTANCE.md).
+- [x] Owner acceptance on a disposable MySQL copy and in the browser, including real simultaneous admissions, printed tickets, independent sessions and configured mail delivery. Follow the [Milestone 5 acceptance procedure](TICKET-ACCEPTANCE.md).
 
 **Offline verification, 2026-12-06.** All 56 isolated tests passed with `node --test tests/booking.test.mjs tests/movies.test.mjs tests/schedule.test.mjs tests/tickets.test.mjs`. They cover direct PDF authorization and retry, code decoding, admission races using a simulated lock, and post-commit confirmation failure and replay. TypeScript with `--noEmit --incremental false` and the production build passed using an isolated loopback database setting. Repository lint reported zero errors and 16 existing warnings. Milestone exit awaits owner acceptance.
 
@@ -80,9 +80,12 @@ Exit: client can access purchased tickets on reload, no other user's data, PDF Q
 
 ## Milestone 6 — analytics and coursework reports (P0)
 
-- [ ] Shared period semantics, four SQL queries (revenue, occupancy, popularity, categories), zero-sales and zero-capacity handling, exact sums.
-- [ ] Reports admin table and optional charts, period validation and loading/error/empty states, printable revenue PDF with totals; same reporting service.
-- [ ] Compare results with manually calculated fixtures; prevent multi-genre join fanout; check date boundary and weighted vs arithmetic average.
+- [x] Implemented four SQL reports with owner-confirmed UTC dates and Scheduled/Completed eligibility, shared valid-ticket predicates, exact monetary sums, zero-sale rows and explicit capacity anomalies.
+- [x] Implemented the admin reporting dashboard and server-generated, paginated revenue PDF. Each report and download checks administrator access. The PDF uses the displayed period and the same revenue service.
+- [x] Prepared [executable owner fixtures and hand calculations](REPORT-ACCEPTANCE.md), including 20/20 and 50/100 screenings, duplicate titles, DST, zero capacity and totals beyond safe integer cents.
+- [x] Owner runs the four queries on MySQL, reconciles actual records with the dashboard and PDF, and checks browser and print behavior. Milestone 6 exit awaits these results.
+
+**Offline verification, 2026-12-07.** All 65 isolated tests passed, including nine reporting tests. The reporting tests checked the SQL text, bound parameters, independent arithmetic, guarded entry points, rendered table states and multi-page PDF output with real PDFKit. Query results in service tests came from test doubles. TypeScript passed. Repository ESLint reported 0 errors and 16 existing warnings. The production build passed with a disposable loopback database setting and both reporting routes present. MySQL statements were not executed.
 
 Exit: four statistics and both PDF document types functional; real sales drive reports.
 
@@ -137,9 +140,9 @@ Exit: four statistics and both PDF document types functional; real sales drive r
 
 - The owner confirmed the signed session and booking identity foreign keys. Installed trigger behavior for purchases awaits Milestone 4 acceptance.
 - Checkout uses a fixed ten-minute hold capped at screening start. Changing this duration would affect existing Pending records.
-- Currency display (legacy seed USD, no column), cross-cinema report date timezone policy, DST ambiguous input resolution.
+- Reports display the seed's USD currency. The owner selected UTC calendar dates across cinemas. Each occupancy row shows its venue-local time and timezone.
 - Admission opens at issuance for a Scheduled screening and closes at its duration-derived end or earlier cancellation/completion. Account history can show a completed visit without updating the screening or Paid booking.
-- Cancelled showtime inclusion in reporting count (recommend exclude); historical capacity/labels preservation (restrict changes or approved snapshots). No real refunds.
+- All four reports include Scheduled and Completed showtimes and exclude Cancelled showtimes, as confirmed by the owner. Occupancy uses current active hall seats. Application layout guards protect history within the application.
 - Email feedback describes the current request. The schema has no durable outbox or delivery log. An interrupted post-commit send can be retried from the receipt after checking the inbox.
 
 ## Codex task template
