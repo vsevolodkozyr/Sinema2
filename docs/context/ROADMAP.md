@@ -21,6 +21,7 @@ Exit: existing auth works, real movie create with associations commits or rolls 
 - [x] Admin movie navigation and list implemented in source. SQL loads related genres, rating, countries and active/inactive language versions. URL filters support exact/literal partial titles, sort, multi-select, ranges, reset and 20-row pages. Isolated tests cover filter validation, parameter binding, DTOs and empty pages.
 - [x] Validate SQL results, pagination, keyboard/mobile flow and error recovery in the owner's test environment.
 - [x] Implemented the protected movie editor, stale-form detection, transactional association edits, stable language IDs and confirmation for removal. Movies with screening history are withdrawn. Any screening blocks a duration change.
+- [x] Admin movie removal shows a toast for confirmed deletion, withdrawal due to linked screenings, or a server error. A lost response prompts the admin to check the list before retrying. All four outcomes passed isolated tests on 2026-12-08. Browser verification of the toasts is pending.
 - [x] Implemented all five reference editors with usage counts, guarded mutations and restricted deletes. Existing movie codes survive a directory outage. Isolated tests cover this case.
 - [x] Owner-run acceptance of the new edit, withdrawal and reference operations on a disposable copy. Use the [Milestone 1 checks](DATABASE.md#milestone-1-editor-and-reference-acceptance) for coursework evidence.
 

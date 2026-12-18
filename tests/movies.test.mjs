@@ -263,6 +263,39 @@ test("repeated submit during save sends once and announces success after confirm
   assert.equal(saves, 1);
 });
 
+test("movie removal toasts distinguish deletion, withdrawal, rejection and a lost response", async t => {
+  const notices = [], destinations = [];
+  const actions = [
+    async () => ({ ok: true, data: "deleted" }),
+    async () => ({ ok: true, data: "withdrawn" }),
+    async () => ({ ok: false, error: { message: "Reload the movie before retrying." } }),
+    async () => { throw Error("offline"); },
+  ];
+  globalThis.window = { confirm: () => true };
+  t.after(() => { delete globalThis.window; });
+  let actionIndex = 0;
+  const { RemoveMovie } = load("src/features/movies/components/RemoveMovie.tsx", {
+    react: { useRef: current => ({ current }), useState: initial => [initial, () => {}] },
+    "react/jsx-runtime": jsxRuntime,
+    "next/navigation": { useRouter: () => ({ replace: path => destinations.push(path) }) },
+    swr: { useSWRConfig: () => ({ mutate: async () => {} }) },
+    "@/components/ui/button": { Button: "button" },
+    "@/components/ui/toast": { toast: { add: item => notices.push(item) } },
+    "../movie-editor.actions": { deleteMovie: () => actions[actionIndex++]() },
+  });
+  for (let attempt = 0; attempt < actions.length; attempt++) {
+    const section = RemoveMovie({ movie: { id: 1, revision: "saved", values: movie } });
+    await section.props.children[0].props.onClick();
+  }
+  assert.deepEqual(notices.map(item => item.type), ["success", "info", "error", "error"]);
+  assert.match(notices[0].title, /Test movie.*deleted/);
+  assert.match(notices[1].title, /Test movie.*withdrawn/);
+  assert.match(notices[1].description, /kept.*screenings/);
+  assert.equal(notices[2].title, "Reload the movie before retrying.");
+  assert.match(notices[3].title, /Could not confirm removal/);
+  assert.deepEqual(destinations, ["/admin/movies", "/admin/movies"]);
+});
+
 test("admin list renders saved labels, inactive versions and links that preserve filters", async () => {
   const page = load("app/admin/movies/page.tsx", {
     "react/jsx-runtime": jsxRuntime, "next/link": { default: "a" },
