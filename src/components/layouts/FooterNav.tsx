@@ -4,9 +4,9 @@ const nav = [
   {
     name: "Find a movie",
     items: [
-      { name: "In Theaters", href: "#/theaters" },
-      { name: "Top Movies", href: "#/movies" },
-      { name: "Coming Soon", href: "#/soon" },
+      { name: "In Theaters", href: "/movies?collection=now-playing" },
+      { name: "All movies", href: "/movies" },
+      { name: "Coming Soon", href: "/movies?collection=coming-soon" },
     ],
   },
   {

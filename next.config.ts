@@ -1,6 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ["pdfkit", "nodemailer"],
+  outputFileTracingIncludes: {
+    "/api/reports/revenue/pdf": ["./node_modules/dejavu-fonts-ttf/ttf/DejaVuSans.ttf"],
+    "/api/tickets/*/pdf": ["./node_modules/dejavu-fonts-ttf/ttf/DejaVuSans.ttf"],
+  },
   turbopack: {
     rules: {
       "*.svg": {

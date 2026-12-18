@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
+import { Avatar, AvatarFallback } from "../ui/avatar";
 import { Button } from "../ui/button";
 import { Logo } from "./Logo";
 import { Container } from "./Container";
-import { DoorOpen, Lock, Menu, Search, User } from "lucide-react";
+import { DoorOpen, Lock, LogOut, Menu, Search, User } from "lucide-react";
 import {
   Drawer,
   DrawerContent,
@@ -16,15 +16,16 @@ import {
 import { cn } from "@/lib/utils";
 
 import { useAuth } from "@/features/auth/hooks/useAuth";
+import { authClient } from "@/features/auth/api/auth-client";
+import { useRouter } from "next/navigation";
 
 const nav = [
   { name: "Movies", href: "/movies" },
-  { name: "Cinemas", href: "/cinemas" },
+  { name: "Showtimes", href: "/showtimes" },
 ];
 
 export function Header() {
   const { user, isPending, error, refetch } = useAuth();
-  console.log(user);
 
   return (
     <header className="w-full shrink-0 fixed pt-6 z-100">
@@ -34,6 +35,7 @@ export function Header() {
             <Logo className="sm:[&>*:last-child]:block [&>*:last-child]:hidden" />
             <div className="lg:block hidden">
               <ul className="flex gap-4">
+                {user?.role === "admin" && <li><Button size="xl" variant="text" color="base" render={<Link href="/admin" />}>Admin</Button></li>}
                 {nav.map(({ href, name }) => {
                   return (
                     <li key={href}>
@@ -54,7 +56,7 @@ export function Header() {
           </div>
           <div className="flex min-w-0 rounded-[inherit] grow bg-black px-2 md:px-[24px] justify-end sm:justify-center items-center">
             <div className="flex min-w-0 items-center">
-              <Button size={"icon-xl-2"} variant={"text"} color={"base"}>
+              <Button render={<Link href="/movies" />} aria-label="Search movies" size={"icon-xl-2"} variant={"text"} color={"base"}>
                 <Search />
               </Button>
               <div className="px-[8px] sm:px-[32px] h-[26px] ">
@@ -74,7 +76,7 @@ export function Header() {
                   </Button>
                 )}
 
-                {!isPending && !error && (user ? <IsUser /> : <NoUser />)}
+                {!isPending && !error && (user ? <IsUser name={user.name} admin={user.role === "admin"} /> : <NoUser />)}
                 <div className="lg:hidden">
                   <Drawer showSwipeHandle>
                     <DrawerTrigger
@@ -101,6 +103,7 @@ export function Header() {
                       <div className="p-4">
                         {
                           <ul className="flex flex-col items-center gap-4">
+                            {user?.role === "admin" && <li><Link href="/admin">Admin</Link></li>}
                             {nav.map(({ href, name }) => {
                               return (
                                 <li key={href}>
@@ -178,16 +181,39 @@ function NoUser() {
   );
 }
 
-function IsUser() {
+function IsUser({ name, admin }: { name: string; admin:boolean }) {
+  const router = useRouter();
+
+  const handleLogout = async () => {
+    await authClient.signOut({
+      fetchOptions: {
+        onSuccess: () => {
+          router.refresh();
+        },
+      },
+    });
+  };
+
   return (
     <div className="flex gap-4 items-center min-w-0 max-w-[200px] ml-2">
+      <Link href={admin ? "/admin" : "/account"} prefetch={false} aria-label={admin ? "Open administration" : "Your account and tickets"} className="flex min-w-0 items-center gap-2">
       <Avatar className={"flex-none size-8 sm:size-10"}>
-        <AvatarImage src="https://github.com/shadcn.png" />
-        <AvatarFallback>CN</AvatarFallback>
+        <AvatarFallback>{name.trim().slice(0,1).toUpperCase() || <User/>}</AvatarFallback>
       </Avatar>
       <p className="truncate typo-button-l font-normal shrink min-w-0 hidden sm:block">
-        Seva UserSeva UserSeva UserSeva UserSeva UserSeva UserSeva User
+        {name}
       </p>
+      </Link>
+
+      <Button
+        onClick={handleLogout}
+        aria-label="Log out"
+        variant={"text"}
+        color={"base"}
+        size={"icon-xl-2"}
+      >
+        <LogOut />
+      </Button>
     </div>
   );
 }

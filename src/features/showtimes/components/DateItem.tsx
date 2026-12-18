@@ -1,51 +1,13 @@
+import Link from "next/link";
 import { cn } from "@/lib/utils";
-import * as React from "react";
 
-export interface DateItemProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  weekday?: string;
-  day?: string | number;
-  month?: string;
-  date?: string;
-  active?: boolean;
-}
-
-export function DateItem({
-  weekday = "THU",
-  day = "10",
-  month = "JUL",
-  date,
-  className = "",
-  active = false,
-  ...props
-}: DateItemProps) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      className={cn(
-        "group rounded-sm border p-2 h-[72px] w-[74px] sm:w-[82px] flex flex-col items-center justify-between transition-colors select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500",
-        active
-          ? "bg-neutral-900 border-neutral-200 text-white shadow-sm"
-          : "bg-neutral-800 border-neutral-700 text-neutral-300 hover:bg-neutral-700/70 hover:border-neutral-600",
-        className,
-      )}
-      {...props}
-    >
-      <span className="typo-label-s text-neutral-400 group-hover:text-neutral-200 uppercase leading-none">
-        {weekday}
-      </span>
-      <span
-        className={cn(
-          "typo-button-xl font-bold leading-none my-0.5",
-          active ? "text-white" : "text-neutral-200",
-        )}
-      >
-        {day}
-      </span>
-      <span className="typo-label-s text-neutral-400 group-hover:text-neutral-200 uppercase leading-none">
-        {month}
-      </span>
-    </button>
-  );
+export function DateItem({ date, href, active }: { date: string; href: string; active: boolean }) {
+  const value = new Date(date + "T12:00:00Z");
+  const label = (options: Intl.DateTimeFormatOptions) => value.toLocaleDateString("en", { ...options, timeZone: "UTC" });
+  return <Link href={href} scroll={false} aria-current={active ? "date" : undefined} aria-label={label({ dateStyle: "full" })}
+    className={cn("grid w-20 shrink-0 justify-items-center gap-0.5 rounded-sm border px-3 py-2 text-sm",
+      active ? "border-primary-400 bg-neutral-900" : "border-neutral-700 bg-neutral-800 hover:border-neutral-400")}>
+    <span>{label({ weekday: "short" })}</span><strong className="text-xl">{value.getUTCDate()}</strong>
+    <span>{label({ month: "short" })}</span>
+  </Link>;
 }

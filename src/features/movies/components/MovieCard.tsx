@@ -1,12 +1,13 @@
-import { IMovieCard } from "@/server/modules/movies";
+"use client";
+
+import type { IMovieCard } from "@/server/modules/movies";
 import { Duration } from "../../../components/ui/Duration";
 import { PGRating } from "./PGRating";
-import { Rating } from "../../../components/ui/Rating";
+import { MoviePoster } from "./MoviePoster";
 import { Button } from "../../../components/ui/button";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { useTrailerModal } from "@/features/trailers/store/useTrailerModal";
-import { useCallback, useMemo } from "react";
 import { getDate } from "@/lib/date";
 import { getTrailerIdFromUrl } from "../../trailers/lib/getTrailerIdFromUrl";
 
@@ -20,12 +21,10 @@ export function MovieCard({
   releaseDate,
   genres,
 }: IMovieCard) {
-  const released = getDate(releaseDate) <= getDate();
+  const released = releaseDate <= getDate();
 
   const onOpen = useTrailerModal((state) => state.openTrailer);
   const trailerId = getTrailerIdFromUrl(trailerUrl);
-
-  const fallbackImage = "/images/movie_poster.webp";
 
   const moviePageUrl = `/movies/${id}`;
 
@@ -35,17 +34,7 @@ export function MovieCard({
         href={moviePageUrl}
         className="w-full aspect-217/316 rounded-sm overflow-hidden relative block"
       >
-        <object
-          data={posterUrl}
-          className="size-full object-cover rounded-sm group-hover/card:scale-[1.03] transition-transform duration-300"
-          aria-description={`${title} poster`}
-        >
-          <img
-            className="size-full object-cover"
-            alt={`${title} poster`}
-            src={fallbackImage}
-          />
-        </object>
+        <MoviePoster src={posterUrl} title={title} />
       </Link>
 
       <div className="px-2 mt-[10px] pb-[6px] flex flex-col relative">
@@ -74,7 +63,7 @@ export function MovieCard({
           ) : (
             <div>
               <p className="text-primary-200 font-manrope typo-body-xs leading-[1.4]">
-                Releases March 15, 2025
+                Releases {releaseDate}
               </p>
             </div>
           )}
@@ -88,12 +77,12 @@ export function MovieCard({
           <Button
             render={<Link href={moviePageUrl}></Link>}
             variant={released ? "primary" : "text"}
-            disabled={!released}
           >
-            Book Now
+            Movie details
           </Button>
           <Button
-            onClick={() => onOpen(trailerId)}
+            disabled={!trailerId}
+            onClick={() => trailerId && onOpen(trailerId, title)}
             variant={released ? "text" : "primary"}
             color={released ? "base" : "primary"}
           >

@@ -3,6 +3,7 @@ import { Inter, Manrope } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { ModalProvider } from "@/providers/ModalProvider";
+import { Toaster } from "@/components/ui/toast";
 
 const FInter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const FManrope = Manrope({ subsets: ["latin"], variable: "--font-manrope" });
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="dark min-h-dvh flex flex-col">
         <ModalProvider />
+        <Toaster />
         {children}
       </body>
     </html>

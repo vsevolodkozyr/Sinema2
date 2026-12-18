@@ -1,55 +1,50 @@
-"use client";
+import Link from "next/link";
+import { Container } from "@/components/layouts/Container";
+import { Duration } from "@/components/ui/Duration";
+import { PGRating } from "./PGRating";
+import { MoviePoster } from "./MoviePoster";
+import { TrailerButton } from "@/features/trailers/components/TrailerButton";
+import { getTrailerIdFromUrl } from "@/features/trailers/lib/getTrailerIdFromUrl";
+import { languageName } from "@/shared/movie-code-directory";
+import type { AdminMovie } from "@/server/modules/movies/movie.types";
+import type { PublicScreening } from "@/server/modules/schedule/discovery";
+import { localTime } from "@/shared/screening-time";
 
-import { Clapperboard, Ticket } from "lucide-react";
-import { Container } from "../../../components/layouts/Container";
-import { Button } from "../../../components/ui/button";
-import { Hero } from "../../../components/layouts/Hero";
-import { Trailer } from "@/features/trailers";
-import { useTrailerModal } from "@/features/trailers/store/useTrailerModal";
+const regions = new Intl.DisplayNames(["en"], { type: "region", fallback: "none" });
+function countryName(code: string) {
+  try { return regions.of(code) ?? code; } catch { return code; }
+}
 
-export function MovieHero() {
-  const onOpen = useTrailerModal((state) => state.openTrailer);
-
-  return (
-    <Hero
-      dark
-      backImageSrc="https://img.youtube.com/vi/22w7z_lT6YM/maxresdefault.jpg"
-    >
-      <Container className="h-[calc(100dvh-var(--spacing-header))] pb-2 pt-0 min-[450px]:h-auto min-[450px]:pt-[clamp(40px,6vw,100px)] min-[450px]:pb-0">
-        <div className="w-full h-full grid grid-cols-1 grid-rows-[1fr_auto] min-[450px]:grid-cols-[1fr_2fr] md:grid-cols-[1fr_2.5fr] gap-4 items-start">
-          <div className="relative z-0 h-full max-h-full max-w-full mx-auto min-[450px]:w-full  min-[450px]:self-end aspect-[27/40] md:aspect-[3/4] overflow-hidden rounded-lg rounded-b-none">
-            <div className="absolute inset-0 z-10 bg-black/20" />
-            <img
-              src="/images/movie.jpg"
-              alt="Movie poster"
-              className="absolute inset-0 size-full object-cover"
-            />
-          </div>
-          <div className="md:block hidden">
-            <Trailer />
-          </div>
-          <div className="md:hidden flex flex-col gap-2 justify-between h-full min-w-0">
-            <p className="max-[450px]:hidden typo-body-xl text-[clamp(20px,6vw,40px)] font-manrope font-semibold leading-[1.4] word-break">
-              How to train your dragon
-            </p>
-            <div className="flex flex-col gap-2 ">
-              <Button iconLeft={Ticket} size={"xl-3"} className="w-full">
-                Get Ticket
-              </Button>
-              <Button
-                onClick={() => onOpen("22w7z_lT6YM")}
-                iconLeft={Clapperboard}
-                className={"w-full"}
-                size={"xl-3"}
-                variant={"outline"}
-                color={"base"}
-              >
-                Watch trailer
-              </Button>
-            </div>
-          </div>
-        </div>
-      </Container>
-    </Hero>
-  );
+export function MovieHero({ movie, next }: {
+  movie: AdminMovie & { description: string | null }; next?: PublicScreening;
+}) {
+  const trailerId = getTrailerIdFromUrl(movie.trailerUrl);
+  return <Container className="grid gap-7 pb-16 pt-[calc(var(--spacing-header)+2rem)] sm:grid-cols-[minmax(160px,1fr)_2fr] sm:gap-10">
+    <div className="aspect-[2/3] w-full max-w-72 overflow-hidden rounded-sm sm:max-w-none">
+      <MoviePoster src={movie.posterUrl} title={movie.title} />
+    </div>
+    <article className="grid content-start justify-items-start gap-5">
+      <Link href="/movies" className="text-sm text-neutral-300 underline">All movies</Link>
+      <h1 className="break-words font-manrope text-4xl font-bold tracking-tight sm:text-6xl">{movie.title}</h1>
+      <div className="flex flex-wrap items-center gap-4"><PGRating>{movie.ageRating}</PGRating><Duration duration={movie.duration} />
+        <time dateTime={movie.releaseDate}>{movie.releaseDate}</time></div>
+      {movie.genres.length > 0 && <p>{movie.genres.join(" · ")}</p>}
+      {movie.description && <p className="max-w-prose whitespace-pre-line text-neutral-100">{movie.description}</p>}
+      <dl className="grid gap-3 text-sm sm:grid-cols-2">
+        <div><dt className="text-neutral-300">Languages</dt><dd>{movie.languages.map(l => languageName(l.code)).join(", ") || "Unlisted"}</dd></div>
+        <div><dt className="text-neutral-300">Countries</dt><dd>{movie.countries.map(countryName).join(", ") || "Unlisted"}</dd></div>
+      </dl>
+      {trailerId && <TrailerButton id={trailerId} title={movie.title} />}
+      <div className="grid w-full justify-items-start gap-3 border-t border-neutral-700 pt-5">
+        {next ? <>
+          <p>Next available · {next.cinema} · {localTime(next.start, next.timezone).slice(0, 16).replace("T", " ")} ({next.timezone})</p>
+          <p className="text-sm text-neutral-200">From {next.priceFrom} including fee · {next.available} selectable seats</p>
+          <Link className="rounded-sm bg-primary-500 px-5 py-3 font-semibold text-primary-foreground" href={`/movies/${movie.id}/showtime`}>Choose tickets</Link>
+        </> : <>
+          <p>No tickets are currently available for this movie.</p>
+          <Link className="text-primary-300 underline" href={`/movies/${movie.id}/showtime`}>View screening schedule</Link>
+        </>}
+      </div>
+    </article>
+  </Container>;
 }
