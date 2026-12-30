@@ -1,62 +1,76 @@
--- Sinema demo data | MySQL 8.0.16+ | run after schema + integrity scripts
--- Existing catalogue: movie IDs 1..9 from the supplied Workbench screenshots.
--- Run ONCE in a local development DB with the 11 non-catalogue tables empty.
--- No existing data is deleted or overwritten. All DML rolls back on error.
--- If your database name differs, select it here instead.
-USE sinema;
+-- Sinema2 | 03 | Демонстраційні дані для порожніх таблиць.
+-- Створює дві демонстраційні ролі з відомими паролями. Тільки для локальної перевірки.
+USE sinema2_review;
+SET NAMES utf8mb4;
 SET SESSION time_zone = '+00:00';
 
--- Do not run while the application is writing to the database.
--- Run via MySQL Workbench / mysql CLI (DELIMITER is a client command).
 DELIMITER $$
 CREATE PROCEDURE seed_sinema_demo_v1()
 BEGIN
     DECLARE v_now DATETIME(3);
     DECLARE v_base DATE;
-    DECLARE v_expected INT;
+    DECLARE v_safe BOOLEAN DEFAULT TRUE;
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
         ROLLBACK;
+        SET SESSION sql_safe_updates = v_safe;
         RESIGNAL;
     END;
 
+    SET v_safe = @@SESSION.sql_safe_updates;
     START TRANSACTION;
     SET v_now = UTC_TIMESTAMP(3);
     SET v_base = DATE_ADD(DATE(v_now), INTERVAL 1 DAY);
 
+    IF DATABASE() IS NULL OR DATABASE() <> 'sinema2_review' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'DEMO_SCHEMA_REQUIRED';
+    END IF;
     -- Guard against accidental reruns and overwriting a populated database.
-    IF EXISTS (SELECT 1 FROM cinema) OR EXISTS (SELECT 1 FROM screen_type)
+    IF EXISTS (SELECT 1 FROM age_rating) OR EXISTS (SELECT 1 FROM genre)
+       OR EXISTS (SELECT 1 FROM movie) OR EXISTS (SELECT 1 FROM movie_genre)
+       OR EXISTS (SELECT 1 FROM movie_country) OR EXISTS (SELECT 1 FROM movie_language)
+       OR EXISTS (SELECT 1 FROM `session`) OR EXISTS (SELECT 1 FROM `account`)
+       OR EXISTS (SELECT 1 FROM `verification`)
+       OR EXISTS (SELECT 1 FROM cinema) OR EXISTS (SELECT 1 FROM screen_type)
        OR EXISTS (SELECT 1 FROM hall) OR EXISTS (SELECT 1 FROM seat_type)
        OR EXISTS (SELECT 1 FROM seat) OR EXISTS (SELECT 1 FROM showtime)
        OR EXISTS (SELECT 1 FROM ticket_category) OR EXISTS (SELECT 1 FROM showtime_price)
        OR EXISTS (SELECT 1 FROM `user`) OR EXISTS (SELECT 1 FROM booking)
        OR EXISTS (SELECT 1 FROM ticket) THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'SEED_REQUIRES_11_EMPTY_TABLES';
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'SEED_REQUIRES_EMPTY_REVIEW_DATABASE';
     END IF;
 
-    SELECT COUNT(*) INTO v_expected FROM movie WHERE movie_id BETWEEN 1 AND 9;
-    IF v_expected <> 9 THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'EXPECTED_MOVIE_IDS_1_TO_9';
-    END IF;
-
-    -- 1. Fill missing language versions only, preserving existing IDs and rows.
-    -- English for all nine; Ukrainian (uk) for movies 7..9.
-    -- Existing 'ua' values are deliberately not changed by this seed.
+    -- 1. Демонстраційні значення. Дати відносні, постери постачає локальний застосунок.
+    INSERT INTO age_rating (age_rating_id, code) VALUES (1,'0+'), (2,'12+'), (3,'16+');
+    INSERT INTO genre (genre_id,name) VALUES
+        (1,'Adventure'), (2,'Animation'), (3,'Fantasy'), (4,'Science Fiction'), (5,'Action'), (6,'Drama');
+    INSERT INTO movie (movie_id, title, description, duration_minutes, release_date, age_rating_id, poster_url) VALUES
+        (1,'How to Train Your Dragon','A young Viking discovers an unexpected friendship with a dragon.',
+         98,DATE(v_now) - INTERVAL 180 DAY,1,'http://localhost:3000/images/cards/1.jpg'),
+        (2,'The Amazing Spider-Man','A student must learn how to use his new abilities to protect his city.',
+         136,DATE(v_now) - INTERVAL 150 DAY,2,'http://localhost:3000/images/cards/3.jfif'),
+        (3,'Dune','A family arrives on a desert planet where control of a rare resource shapes the future.',
+         155,DATE(v_now) - INTERVAL 120 DAY,2,'http://localhost:3000/images/cards/8.webp'),
+        (4,'Dune: Part Two','Paul joins the people of the desert and faces a decision about their future.',
+         166,DATE(v_now) - INTERVAL 90 DAY,3,'http://localhost:3000/images/cards/4.jpg'),
+        (5,'The Hobbit: An Unexpected Journey','Bilbo leaves his quiet home to travel with a company of dwarves.',
+         169,DATE(v_now) - INTERVAL 60 DAY,2,'http://localhost:3000/images/cards/5.jpg'),
+        (6,'The Hobbit: The Desolation of Smaug','The expedition crosses a dangerous forest on the way to the mountain.',
+         161,DATE(v_now) - INTERVAL 30 DAY,2,'http://localhost:3000/images/cards/7.jpg'),
+        (7,'Spider-Man: Brand New Day','A superhero takes on a new challenge in New York.',
+         130,DATE(v_now) + INTERVAL 5 DAY,2,'http://localhost:3000/images/cards/2.jfif'),
+        (8,'The Angry Birds Movie 3','The birds return for a new adventure.',
+         95,DATE(v_now) + INTERVAL 8 DAY,1,'http://localhost:3000/images/cards/9.jpg'),
+        (9,'The Last Projection','A projectionist finds a missing reel in an old cinema. Fictional demo title.',
+         106,DATE(v_now) + INTERVAL 12 DAY,2,NULL);
+    INSERT INTO movie_genre (movie_id,genre_id) VALUES
+        (1,1),(1,2),(2,5),(2,4),(3,4),(3,1),(4,4),(4,6),(5,3),(5,1),
+        (6,3),(6,1),(7,5),(7,4),(8,2),(8,1),(9,6);
+    INSERT INTO movie_country (movie_id,country_code) VALUES
+        (1,'US'),(2,'US'),(3,'US'),(4,'US'),(5,'NZ'),(6,'NZ'),(7,'US'),(8,'FI'),(9,'UA');
     INSERT INTO movie_language (movie_id, language_code, is_active)
-    SELECT m.movie_id, l.code, 1
-    FROM movie m
-    CROSS JOIN (SELECT 'en' AS code UNION ALL SELECT 'uk') l
-    LEFT JOIN movie_language ml ON ml.movie_id = m.movie_id AND ml.language_code = l.code
-    WHERE m.movie_id BETWEEN 1 AND 9
-      AND (l.code = 'en' OR m.movie_id >= 7)
-      AND ml.movie_language_id IS NULL;
-
-    IF EXISTS (SELECT 1 FROM movie m
-        WHERE m.movie_id BETWEEN 1 AND 9 AND NOT EXISTS (
-            SELECT 1 FROM movie_language ml WHERE ml.movie_id=m.movie_id
-              AND ml.language_code='en' AND ml.is_active=1)) THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'ACTIVE_ENGLISH_VERSION_REQUIRED';
-    END IF;
+    SELECT movie_id, 'en', 1 FROM movie
+    UNION ALL SELECT movie_id, 'uk', 1 FROM movie WHERE movie_id >= 7;
 
     -- 2. Reference data. IDs are explicit only for the initially empty tables.
     INSERT INTO screen_type (screen_type_id, name) VALUES
@@ -148,8 +162,13 @@ BEGIN
 
     -- One cancelled screening for admin status filters (never bookable).
     INSERT INTO showtime (showtime_id, movie_language_id, hall_id, starts_at, status)
-    SELECT 16, movie_language_id, hall_id, DATE_ADD(starts_at, INTERVAL 1 DAY), 'Cancelled'
-    FROM showtime WHERE showtime_id=11;
+    SELECT 16, movie_language_id, 1, TIMESTAMP(v_base, '15:00:00'), 'Cancelled'
+    FROM movie_language WHERE movie_id=1 AND language_code='en';
+
+    -- Контрольна точка для ev_complete_showtimes. Сеанс закінчився вчора.
+    INSERT INTO showtime (showtime_id, movie_language_id, hall_id, starts_at, status)
+    SELECT 17, movie_language_id, 1, TIMESTAMP(DATE(v_now) - INTERVAL 1 DAY,'09:00:00'), 'Scheduled'
+    FROM movie_language WHERE movie_id=1 AND language_code='en';
 
     -- 6. Every active seat type in a screening's hall receives all 5 tariffs.
     -- Demo USD amounts; the database itself has no currency column.
@@ -166,27 +185,37 @@ BEGIN
     JOIN (SELECT DISTINCT hall_id,seat_type_id FROM seat WHERE is_active=1) types ON types.hall_id=h.hall_id
     CROSS JOIN ticket_category tc;
 
-    -- 7. Local-only demonstration accounts. Argon2id hashes, not plaintext.
-    -- Shared demo password: SinemaDemo!2026. Never deploy these accounts publicly.
-    INSERT INTO `user` (user_id,username,email,password_hash,role,created_at) VALUES
-        (1, 'demo_admin', 'demo_admin@example.test', '$argon2id$v=19$m=65536,t=3,p=4$HpopJjod0FGGy73XTFG9Zg$78O8D7UlN5d4A6tWxmE6qtkOKvuQn5vj5CP7wsh/XHU', 'admin', DATE_SUB(v_now, INTERVAL 30 DAY)),
-        (2, 'demo_alex', 'demo_alex@example.test', '$argon2id$v=19$m=65536,t=3,p=4$swASGeb73U94ZOyHYshGig$y4kIq/6Br9fMs0Zxgb2pNJuYEh1PIkT3b/oyHJHyxSA', 'client', DATE_SUB(v_now, INTERVAL 30 DAY)),
-        (3, 'demo_mia', 'demo_mia@example.test', '$argon2id$v=19$m=65536,t=3,p=4$kElMxYDk9gGXCMvDUGCChQ$IsPg/HanQn8apRO/qgt4Mos8Qqw32f4WiiMnlpCCWPM', 'client', DATE_SUB(v_now, INTERVAL 30 DAY)),
-        (4, 'demo_sam', 'demo_sam@example.test', '$argon2id$v=19$m=65536,t=3,p=4$+dHEvFokArfJJLr4HEK3hA$Dr+Xx2YQeMcY2RhmFQ1dJjdYCK6x2QW7VpzlQUmkmtM', 'client', DATE_SUB(v_now, INTERVAL 30 DAY)),
-        (5, 'demo_olivia', 'demo_olivia@example.test', '$argon2id$v=19$m=65536,t=3,p=4$3X2V4ohF6ZjpTClvnWehgA$I3LEqieBkIq93pdg7L9ug4Q+urUFratB4YHxFYK28ts', 'client', DATE_SUB(v_now, INTERVAL 30 DAY)),
-        (6, 'demo_noah', 'demo_noah@example.test', '$argon2id$v=19$m=65536,t=3,p=4$qaar612I2qzlrk3nQ47bug$uh8ZxfSEtMxQfo5nsJTfjABgjIi0Pwe24nEQdip9IiY', 'client', DATE_SUB(v_now, INTERVAL 30 DAY)),
-        (7, 'demo_ella', 'demo_ella@example.test', '$argon2id$v=19$m=65536,t=3,p=4$agjIxEsv6wLgB6xe5Mx4Rg$6H55TXQKvvu2vH3Z9+P0rSS7+74r5sSpV9dBqJmqZZ0', 'client', DATE_SUB(v_now, INTERVAL 30 DAY));
+    -- 7. Only the two demo logins have credentials. The other users own historical data.
+    INSERT INTO `user` (id, name, username, displayUsername, email, emailVerified, role, createdAt, updatedAt)
+    VALUES
+        (1,'Demo Admin','review_admin','review_admin','admin@example.test',1,'admin',v_now,v_now),
+        (2,'Demo Client','review_client','review_client','client@example.test',1,'client',v_now,v_now),
+        (3,'Visitor A','visitor_a','visitor_a','a@example.test',1,'client',v_now,v_now),
+        (4,'Visitor B','visitor_b','visitor_b','b@example.test',1,'client',v_now,v_now),
+        (5,'Visitor C','visitor_c','visitor_c','c@example.test',1,'client',v_now,v_now),
+        (6,'Visitor D','visitor_d','visitor_d','d@example.test',1,'client',v_now,v_now),
+        (7,'Visitor E','visitor_e','visitor_e','e@example.test',1,'client',v_now,v_now);
+    -- Тестові хеші Better Auth для двох локальних облікових записів.
+    -- П'ять інших користувачів призначені для історії бронювань.
+    INSERT INTO `account` (accountId, providerId, userId, password, createdAt, updatedAt)
+    VALUES
+        ('1', 'credential', 1,
+         '8ca08633fdee6ecf1e0fe4c5aa12036b:7dd022744184d1c20a1a4ca78f88f1c1615bfbf61c72882919d5c5ed376e766cf9b4762c62b5e7c4cb70404feac2ae65b694dec106ab7ad0f994526c7b23f0db', v_now, v_now),
+        ('2', 'credential', 2,
+         '84b62da6bf41bee7669811f1927448e6:10f88a9d2fb26d83eaf83df62e3e4b4cfce73882f1960d2e913e4c9714a40af4e335047b29776da0eb032d1473fb87657de9f5eecd0aa1e1c75d4f0f7a7ff812', v_now, v_now);
 
     -- 8. Reservations. IDs: showtime_id*10 + booking ordinal.
     -- Two paid groups on slot 1, one paid premium/recliner group on slot 3.
     -- Slot 2 and slot 4 remain empty for availability and zero-sales tests.
     -- Pending, Cancelled, Expired examples on movies 1,2,3 only.
     INSERT INTO booking (booking_id,user_id,showtime_id,contact_email,status,created_at)
-    SELECT st.showtime_id*10+p.ordinal, u.user_id, st.showtime_id, u.email, 'Pending',
-        CASE WHEN p.ordinal=5 THEN DATE_SUB(v_now,INTERVAL 1 DAY) ELSE v_now END
+    SELECT st.showtime_id*10+p.ordinal, u.id, st.showtime_id, u.email, 'Pending',
+        CASE WHEN p.ordinal=5 THEN DATE_SUB(v_now,INTERVAL 1 DAY)
+             WHEN st.showtime_id=11 AND p.ordinal=3 THEN v_now - INTERVAL 11 MINUTE
+             ELSE v_now END
     FROM showtime st
     CROSS JOIN (SELECT 1 ordinal UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5) p
-    JOIN `user` u ON u.user_id=2+MOD(FLOOR(st.showtime_id/10)+p.ordinal,6)
+    JOIN `user` u ON u.id=2+MOD(FLOOR(st.showtime_id/10)+p.ordinal,6)
     WHERE st.status='Scheduled' AND (
         (MOD(st.showtime_id,10)=1 AND (p.ordinal<=2 OR FLOOR(st.showtime_id/10)<=3))
         OR (MOD(st.showtime_id,10)=3 AND p.ordinal=1)
@@ -218,6 +247,7 @@ BEGIN
     END IF;
 
     -- 10. Follow real lifecycle: booking becomes Paid BEFORE tickets become Active.
+    SET SESSION sql_safe_updates = 0;
     UPDATE booking SET status='Paid' WHERE MOD(booking_id,10) IN (1,2);
     UPDATE ticket t JOIN booking b ON b.booking_id=t.booking_id
     SET t.status='Active', t.ticket_code=LOWER(HEX(RANDOM_BYTES(32))), t.issued_at=v_now
@@ -236,35 +266,19 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'SEED_DOUBLE_BOOKING';
     END IF;
 
+    -- The initial data must be complete before the transaction can commit.
+    IF (SELECT COUNT(*) FROM `user`) <> 7 OR (SELECT COUNT(*) FROM `account`) <> 2
+       OR (SELECT COUNT(*) FROM movie) <> 9 OR (SELECT COUNT(*) FROM seat) <> 566
+       OR (SELECT COUNT(*) FROM showtime) <> 44 OR (SELECT COUNT(*) FROM showtime_price) <> 1100
+       OR (SELECT COUNT(*) FROM booking) <> 36 OR (SELECT COUNT(*) FROM ticket) <> 146
+       OR (SELECT COUNT(*) FROM ticket WHERE status='Active') <> 128
+       OR (SELECT COUNT(*) FROM ticket WHERE booking_id=113 AND status='Reserved') <> 2 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'DEMO_COUNTS_MISMATCH';
+    END IF;
+    SET SESSION sql_safe_updates = v_safe;
     COMMIT;
 END$$
 DELIMITER ;
 
 CALL seed_sinema_demo_v1();
 DROP PROCEDURE seed_sinema_demo_v1;
-
--- 11. Verify the inserted data.
-SELECT 'cinema' AS table_name, COUNT(*) AS row_count FROM cinema
-UNION ALL SELECT 'screen_type', COUNT(*) FROM screen_type
-UNION ALL SELECT 'hall', COUNT(*) FROM hall
-UNION ALL SELECT 'seat_type', COUNT(*) FROM seat_type
-UNION ALL SELECT 'seat', COUNT(*) FROM seat
-UNION ALL SELECT 'showtime', COUNT(*) FROM showtime
-UNION ALL SELECT 'ticket_category', COUNT(*) FROM ticket_category
-UNION ALL SELECT 'showtime_price', COUNT(*) FROM showtime_price
-UNION ALL SELECT 'user', COUNT(*) FROM `user`
-UNION ALL SELECT 'booking', COUNT(*) FROM booking
-UNION ALL SELECT 'ticket', COUNT(*) FROM ticket;
-
-SELECT m.movie_id,m.title,COUNT(st.showtime_id) AS upcoming_showtimes
-FROM movie m LEFT JOIN movie_language ml ON ml.movie_id=m.movie_id
-LEFT JOIN showtime st ON st.movie_language_id=ml.movie_language_id
-    AND st.status='Scheduled' AND st.starts_at>UTC_TIMESTAMP(3)
-WHERE m.movie_id BETWEEN 1 AND 9 GROUP BY m.movie_id,m.title ORDER BY m.movie_id;
-
-SELECT status,COUNT(*) AS booking_count FROM booking GROUP BY status;
-SELECT status,COUNT(*) AS ticket_count FROM ticket GROUP BY status;
-
--- No historical paid/Used tickets: current ticket INSERT trigger requires future
--- showtimes. Do not disable triggers or fabricate admission to bypass it.
--- Pending samples naturally expire according to your application's TTL.
