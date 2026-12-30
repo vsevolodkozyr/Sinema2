@@ -1,78 +1,79 @@
+-- Sinema2 | 01 | Чиста локальна інсталяція. Виконувати один раз.
+CREATE DATABASE sinema2_review CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+USE sinema2_review;
+SET NAMES utf8mb4;
 SET SESSION time_zone = '+00:00';
--- Application connections must also use UTC and a strict SQL mode.
 
--- ============================================================
 -- 1. MOVIE CATALOGUE
--- ============================================================
--- CREATE TABLE age_rating (
---     age_rating_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
---     code VARCHAR(10) NOT NULL,
---     PRIMARY KEY (age_rating_id),
---     CONSTRAINT uq_age_rating_code UNIQUE (code),
---     CONSTRAINT ck_age_rating_code CHECK (CHAR_LENGTH(TRIM(code)) > 0)
--- ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE age_rating (
+    age_rating_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    code VARCHAR(10) NOT NULL,
+    PRIMARY KEY (age_rating_id),
+    CONSTRAINT uq_age_rating_code UNIQUE (code),
+    CONSTRAINT ck_age_rating_code CHECK (CHAR_LENGTH(TRIM(code)) > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- CREATE TABLE genre (
---     genre_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
---     name VARCHAR(50) NOT NULL,
---     PRIMARY KEY (genre_id),
---     CONSTRAINT uq_genre_name UNIQUE (name),
---     CONSTRAINT ck_genre_name CHECK (CHAR_LENGTH(TRIM(name)) > 0)
--- ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE genre (
+    genre_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    name VARCHAR(50) NOT NULL,
+    PRIMARY KEY (genre_id),
+    CONSTRAINT uq_genre_name UNIQUE (name),
+    CONSTRAINT ck_genre_name CHECK (CHAR_LENGTH(TRIM(name)) > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- CREATE TABLE movie (
---     movie_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
---     title VARCHAR(255) NOT NULL,
---     description TEXT NULL,
---     duration_minutes SMALLINT UNSIGNED NOT NULL,
---     release_date DATE NOT NULL,
---     age_rating_id INT UNSIGNED NOT NULL,
---     poster_url VARCHAR(500) NULL,
---     trailer_url VARCHAR(500) NULL,
---     PRIMARY KEY (movie_id),
---     CONSTRAINT fk_movie_age_rating FOREIGN KEY (age_rating_id)
---         REFERENCES age_rating (age_rating_id) ON DELETE RESTRICT ON UPDATE RESTRICT,
---     CONSTRAINT ck_movie_title CHECK (CHAR_LENGTH(TRIM(title)) > 0),
---     CONSTRAINT ck_movie_duration CHECK (duration_minutes BETWEEN 1 AND 600),
---     CONSTRAINT ck_movie_poster CHECK (poster_url IS NULL OR REGEXP_LIKE(poster_url, '^https?://[^[:space:]]+$', 'i')),
---     CONSTRAINT ck_movie_trailer CHECK (trailer_url IS NULL OR REGEXP_LIKE(trailer_url, '^https?://[^[:space:]]+$', 'i')),
---     INDEX idx_movie_age_rating (age_rating_id),
---     INDEX idx_movie_release_date (release_date),
---     INDEX idx_movie_title (title)
--- ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE movie (
+    movie_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    title VARCHAR(255) NOT NULL,
+    description TEXT NULL,
+    duration_minutes SMALLINT UNSIGNED NOT NULL,
+    release_date DATE NOT NULL,
+    age_rating_id INT UNSIGNED NOT NULL,
+    poster_url VARCHAR(500) NULL,
+    trailer_url VARCHAR(500) NULL,
+    PRIMARY KEY (movie_id),
+    CONSTRAINT fk_movie_age_rating FOREIGN KEY (age_rating_id)
+        REFERENCES age_rating (age_rating_id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT ck_movie_title CHECK (CHAR_LENGTH(TRIM(title)) > 0),
+    CONSTRAINT ck_movie_duration CHECK (duration_minutes BETWEEN 1 AND 600),
+    CONSTRAINT ck_movie_poster CHECK (poster_url IS NULL OR REGEXP_LIKE(poster_url, '^https?://[^[:space:]]+$', 'i')),
+    CONSTRAINT ck_movie_trailer CHECK (trailer_url IS NULL OR REGEXP_LIKE(trailer_url, '^https?://[^[:space:]]+$', 'i')),
+    INDEX idx_movie_age_rating (age_rating_id),
+    INDEX idx_movie_release_date (release_date),
+    INDEX idx_movie_title (title)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- CREATE TABLE movie_genre (
---     movie_id INT UNSIGNED NOT NULL,
---     genre_id INT UNSIGNED NOT NULL,
---     PRIMARY KEY (movie_id, genre_id),
---     CONSTRAINT fk_movie_genre_movie FOREIGN KEY (movie_id)
---         REFERENCES movie (movie_id) ON DELETE CASCADE ON UPDATE RESTRICT,
---     CONSTRAINT fk_movie_genre_genre FOREIGN KEY (genre_id)
---         REFERENCES genre (genre_id) ON DELETE RESTRICT ON UPDATE RESTRICT,
---     INDEX idx_movie_genre_genre (genre_id)
--- ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE movie_genre (
+    movie_id INT UNSIGNED NOT NULL,
+    genre_id INT UNSIGNED NOT NULL,
+    PRIMARY KEY (movie_id, genre_id),
+    CONSTRAINT fk_movie_genre_movie FOREIGN KEY (movie_id)
+        REFERENCES movie (movie_id) ON DELETE CASCADE ON UPDATE RESTRICT,
+    CONSTRAINT fk_movie_genre_genre FOREIGN KEY (genre_id)
+        REFERENCES genre (genre_id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    INDEX idx_movie_genre_genre (genre_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- CREATE TABLE movie_country (
---     movie_id INT UNSIGNED NOT NULL,
---     country_code CHAR(2) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
---     PRIMARY KEY (movie_id, country_code),
---     CONSTRAINT fk_movie_country_movie FOREIGN KEY (movie_id)
---         REFERENCES movie (movie_id) ON DELETE CASCADE ON UPDATE RESTRICT,
---     CONSTRAINT ck_movie_country_code CHECK (REGEXP_LIKE(country_code, '^[A-Z]{2}$', 'c'))
--- ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE movie_country (
+    movie_id INT UNSIGNED NOT NULL,
+    country_code CHAR(2) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    PRIMARY KEY (movie_id, country_code),
+    CONSTRAINT fk_movie_country_movie FOREIGN KEY (movie_id)
+        REFERENCES movie (movie_id) ON DELETE CASCADE ON UPDATE RESTRICT,
+    CONSTRAINT ck_movie_country_code CHECK (REGEXP_LIKE(country_code, '^[A-Z]{2}$', 'c'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- CREATE TABLE movie_language (
---     movie_language_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
---     movie_id INT UNSIGNED NOT NULL,
---     language_code VARCHAR(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
---     is_active TINYINT(1) NOT NULL DEFAULT 1,
---     PRIMARY KEY (movie_language_id),
---     CONSTRAINT uq_movie_language UNIQUE (movie_id, language_code),
---     CONSTRAINT fk_movie_language_movie FOREIGN KEY (movie_id)
---         REFERENCES movie (movie_id) ON DELETE RESTRICT ON UPDATE RESTRICT,
---     CONSTRAINT ck_movie_language_code CHECK (REGEXP_LIKE(language_code, '^[a-z]{2,3}(-[A-Z]{2})?$', 'c')),
---     CONSTRAINT ck_movie_language_active CHECK (is_active IN (0, 1))
--- ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE movie_language (
+    movie_language_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    movie_id INT UNSIGNED NOT NULL,
+    language_code VARCHAR(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (movie_language_id),
+    CONSTRAINT uq_movie_language UNIQUE (movie_id, language_code),
+    CONSTRAINT fk_movie_language_movie FOREIGN KEY (movie_id)
+        REFERENCES movie (movie_id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT ck_movie_language_code CHECK (REGEXP_LIKE(language_code, '^[a-z]{2,3}(-[A-Z]{2})?$', 'c')),
+    CONSTRAINT ck_movie_language_active CHECK (is_active IN (0, 1))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- ============================================================
 -- 2. CINEMAS, HALLS AND SEATS
@@ -202,32 +203,87 @@ CREATE TABLE showtime_price (
 -- ============================================================
 -- 4. USERS, BOOKINGS AND TICKETS
 -- ============================================================
+-- Серійний ключ Better Auth — user.id. Зовнішні ключі зберігають свої назви.
+-- user, session, account і verification уже входять у схему.
 CREATE TABLE `user` (
-    user_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-    username VARCHAR(64) COLLATE utf8mb4_0900_as_ci NOT NULL,
-    email VARCHAR(254) COLLATE utf8mb4_0900_as_ci NOT NULL,
-    password_hash VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-    role ENUM('client', 'admin') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'client',
-    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT 'UTC',
-    PRIMARY KEY (user_id),
-    CONSTRAINT uq_user_username UNIQUE (username),
-    CONSTRAINT uq_user_email UNIQUE (email),
-    CONSTRAINT ck_user_username CHECK (CHAR_LENGTH(TRIM(username)) > 0 AND username = TRIM(username)),
-    CONSTRAINT ck_user_email CHECK (REGEXP_LIKE(email, '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$')),
-    CONSTRAINT ck_user_password_hash CHECK (CHAR_LENGTH(TRIM(password_hash)) > 0),
-    CONSTRAINT ck_user_role CHECK (role IN ('client', 'admin'))
+    id INT NOT NULL AUTO_INCREMENT,
+    name VARCHAR(255) NOT NULL,
+    email VARCHAR(255) NOT NULL,
+    emailVerified TINYINT(1) NOT NULL,
+    image TEXT NULL,
+    createdAt TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updatedAt TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    username VARCHAR(255) NULL,
+    displayUsername TEXT NULL,
+    role TEXT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY email (email),
+    UNIQUE KEY username (username),
+    CONSTRAINT ck_user_username CHECK (
+        username IS NULL OR (CHAR_LENGTH(TRIM(username)) > 0 AND username = TRIM(username))
+    ),
+    CONSTRAINT ck_user_role CHECK (
+        role IS NULL OR role COLLATE utf8mb4_bin IN ('client', 'admin')
+    )
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `session` (
+    id INT NOT NULL AUTO_INCREMENT,
+    expiresAt TIMESTAMP(3) NOT NULL,
+    token VARCHAR(255) NOT NULL,
+    createdAt TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updatedAt TIMESTAMP(3) NOT NULL,
+    ipAddress TEXT NULL,
+    userAgent TEXT NULL,
+    userId INT NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY token (token),
+    INDEX session_userId_idx (userId),
+    CONSTRAINT fk_auth_session_user FOREIGN KEY (userId)
+        REFERENCES `user` (id) ON DELETE CASCADE ON UPDATE NO ACTION
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `account` (
+    id INT NOT NULL AUTO_INCREMENT,
+    accountId TEXT NOT NULL,
+    providerId TEXT NOT NULL,
+    userId INT NOT NULL,
+    accessToken TEXT NULL,
+    refreshToken TEXT NULL,
+    idToken TEXT NULL,
+    accessTokenExpiresAt TIMESTAMP(3) NULL,
+    refreshTokenExpiresAt TIMESTAMP(3) NULL,
+    scope TEXT NULL,
+    password TEXT NULL,
+    createdAt TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updatedAt TIMESTAMP(3) NOT NULL,
+    PRIMARY KEY (id),
+    INDEX account_userId_idx (userId),
+    CONSTRAINT fk_auth_account_user FOREIGN KEY (userId)
+        REFERENCES `user` (id) ON DELETE CASCADE ON UPDATE NO ACTION
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `verification` (
+    id INT NOT NULL AUTO_INCREMENT,
+    identifier VARCHAR(255) NOT NULL,
+    `value` TEXT NOT NULL,
+    expiresAt TIMESTAMP(3) NOT NULL,
+    createdAt TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updatedAt TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (id),
+    INDEX verification_identifier_idx (identifier)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE booking (
     booking_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-    user_id INT UNSIGNED NOT NULL,
+    user_id INT NOT NULL,
     showtime_id INT UNSIGNED NOT NULL,
     contact_email VARCHAR(254) COLLATE utf8mb4_0900_as_ci NOT NULL,
     status ENUM('Pending', 'Paid', 'Cancelled', 'Expired') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'Pending',
     created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT 'UTC',
     PRIMARY KEY (booking_id),
     CONSTRAINT fk_booking_user FOREIGN KEY (user_id)
-        REFERENCES `user` (user_id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+        REFERENCES `user` (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
     CONSTRAINT fk_booking_showtime FOREIGN KEY (showtime_id)
         REFERENCES showtime (showtime_id) ON DELETE RESTRICT ON UPDATE RESTRICT,
     CONSTRAINT ck_booking_email CHECK (REGEXP_LIKE(contact_email, '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$')),
@@ -288,7 +344,3 @@ CREATE TABLE ticket (
     INDEX idx_ticket_category (category_id),
     INDEX idx_ticket_booking_status (booking_id, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-
--- Important: CHECK / FK constraints do not enforce cross-table or concurrent
--- invariants. Install sinema_integrity.sql and implement the transactional
--- service rules described in the accompanying explanation before booking sales.

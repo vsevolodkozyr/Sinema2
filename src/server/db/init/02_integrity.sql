@@ -1,11 +1,6 @@
--- Sinema | Optional-to-install separately, required safeguards for the app.
--- Run after sinema_schema.sql. mysql CLI / MySQL Workbench syntax.
--- These are defense-in-depth checks, NOT a substitute for transactions.
--- See the transaction rules in the accompanying answer. In particular,
--- the service MUST lock the hall for scheduling and the showtime for sales.
--- Run application transactions with READ COMMITTED or use current locking reads
--- throughout the validation protocol; never rely on a stale snapshot.
-USE sinema;
+-- Sinema2 | 02 | Перевірка розкладу та сім тригерів.
+USE sinema2_review;
+SET NAMES utf8mb4;
 SET SESSION time_zone = '+00:00';
 
 DELIMITER $$
@@ -217,17 +212,3 @@ BEGIN
 END$$
 
 DELIMITER ;
-
--- Still required in the server transaction layer:
--- 1) serialize all occupancy-changing operations on showtime (FOR UPDATE);
---    current locking read of blocking tickets, configured TTL, owner/role checks;
--- 2) create one booking with at least one ticket and commit atomically;
--- 3) payment, expiry, cancellation and admission transitions atomically;
--- 4) serialize scheduling on hall and check overlap using current locking reads;
--- 5) check movie duration edits, related activation/deactivation and seat/hall
---    layout changes against affected showtimes and tickets; use consistent locks;
--- 6) cancel future showtimes when removing a movie from the repertoire;
---    invalidate tickets and cancel pending bookings when cancelling showtimes;
--- 7) validate actual ISO country/language codes, IANA time zones and email;
---    hash passwords, authorize admin operations, never trust submitted prices;
--- 8) never expose unrestricted INSERT/UPDATE/DELETE access to web clients.
