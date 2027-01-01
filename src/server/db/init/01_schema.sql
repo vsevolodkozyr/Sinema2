@@ -203,8 +203,6 @@ CREATE TABLE showtime_price (
 -- ============================================================
 -- 4. USERS, BOOKINGS AND TICKETS
 -- ============================================================
--- Серійний ключ Better Auth — user.id. Зовнішні ключі зберігають свої назви.
--- user, session, account і verification уже входять у схему.
 CREATE TABLE `user` (
     id INT NOT NULL AUTO_INCREMENT,
     name VARCHAR(255) NOT NULL,
@@ -320,7 +318,6 @@ CREATE TABLE ticket (
     CONSTRAINT ck_ticket_fee CHECK (service_fee >= 0),
     CONSTRAINT ck_ticket_code CHECK (ticket_code IS NULL OR REGEXP_LIKE(ticket_code, '^[0-9a-f]{64}$', 'c')),
     CONSTRAINT ck_ticket_status CHECK (status IN ('Reserved', 'Active', 'Used', 'Cancelled')),
-    -- Code and issue time are created together; unissued tickets have neither.
     CONSTRAINT ck_ticket_issuance CHECK (
         (ticket_code IS NULL AND issued_at IS NULL)
         OR (ticket_code IS NOT NULL AND issued_at IS NOT NULL)

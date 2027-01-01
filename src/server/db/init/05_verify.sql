@@ -1,5 +1,4 @@
 -- Sinema2 | 05 | Діагностика після інсталяції. Файл можна запускати повторно.
--- Перший запуск може показати WAITING. Повторіть через 60–120 с до запуску сайту.
 USE sinema2_review;
 SET NAMES utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 SET SESSION time_zone = '+00:00';

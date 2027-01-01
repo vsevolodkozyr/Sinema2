@@ -5,8 +5,6 @@ SET SESSION time_zone = '+00:00';
 
 DELIMITER $$
 
--- Cross-table validation of an eligible showtime interval. The service must
--- lock the hall row and perform a current conflict check in its transaction.
 CREATE PROCEDURE assert_showtime_slot(
     IN p_exclude_id INT UNSIGNED,
     IN p_movie_language_id INT UNSIGNED,
@@ -57,7 +55,6 @@ END$$
 CREATE TRIGGER trg_showtime_bu
 BEFORE UPDATE ON showtime FOR EACH ROW
 BEGIN
-    -- Preserve the identifying details of a showtime once tickets exist.
     IF (NEW.movie_language_id <> OLD.movie_language_id
         OR NEW.hall_id <> OLD.hall_id OR NEW.starts_at <> OLD.starts_at)
        AND EXISTS (
@@ -115,9 +112,6 @@ BEGIN
     END IF;
 END$$
 
--- Verify hall membership, active infrastructure, pending booking and exact
--- tariff snapshots when creating a Reserved ticket. The server must already
--- have locked the showtime and checked expiry and conflicting tickets.
 CREATE TRIGGER trg_ticket_bi
 BEFORE INSERT ON ticket FOR EACH ROW
 BEGIN
@@ -164,8 +158,7 @@ END$$
 CREATE TRIGGER trg_ticket_bu
 BEFORE UPDATE ON ticket FOR EACH ROW
 BEGIN
-    -- A reservation is an immutable seat/category/price snapshot. Cancel and
-    -- create a new reservation if the client wants different seats/categories.
+
     IF NEW.booking_id <> OLD.booking_id OR NEW.seat_id <> OLD.seat_id
        OR NEW.category_id <> OLD.category_id OR NEW.price <> OLD.price
        OR NEW.service_fee <> OLD.service_fee THEN
@@ -187,7 +180,6 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'TICKET_INVALID_TRANSITION';
     END IF;
 
-    -- Cancellation cannot invent an issuance or admission event.
     IF NEW.status = 'Cancelled' AND (
         NOT (NEW.ticket_code <=> OLD.ticket_code)
         OR NOT (NEW.issued_at <=> OLD.issued_at)
@@ -203,8 +195,6 @@ BEGIN
     END IF;
 END$$
 
--- History is retained; invalid tickets are cancelled, not deleted.
--- This additional safeguard is an explicit design choice for Sinema.
 CREATE TRIGGER trg_ticket_bd
 BEFORE DELETE ON ticket FOR EACH ROW
 BEGIN

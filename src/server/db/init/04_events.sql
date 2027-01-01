@@ -1,15 +1,13 @@
 -- Sinema2 | 04 | Обидві події активні лише в sinema2_review.
--- Власнику подій потрібні EVENT, SELECT та UPDATE. Глобальні параметри сервера не змінюються.
--- Виконайте після завантаження даних. Зачекайте до двох хвилин і виконайте 05_verify.sql.
+
 USE sinema2_review;
 SET NAMES utf8mb4;
--- Як у sinema2, часовий пояс розкладу SYSTEM. Обчислення у тілах подій виконуються в UTC.
+
 SET @sinema2_review_tz = @@SESSION.time_zone;
 SET SESSION time_zone = 'SYSTEM';
 
 DELIMITER $$
 
--- Завершення сеансів. Окрема транзакція для кожного показу.
 CREATE EVENT IF NOT EXISTS sinema2_review.ev_complete_showtimes
 ON SCHEDULE EVERY 1 MINUTE
 ON COMPLETION PRESERVE
@@ -42,7 +40,7 @@ BEGIN
         SET v_cutoff = UTC_TIMESTAMP(3);
 
         shows_loop: LOOP
-            -- Після вибору кандидата ще раз перевіряємо його під блокуванням.
+       
             SET v_id = NULL;
             BEGIN
                 DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_id = NULL;
@@ -58,7 +56,7 @@ BEGIN
             IF v_id IS NULL THEN LEAVE shows_loop; END IF;
             SET v_after = v_id;
 
-            -- Спочатку блокуємо зал, потім сеанс.
+
             START TRANSACTION;
             BEGIN
                 DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_locked_hall = NULL;
@@ -94,8 +92,7 @@ BEGIN
     END IF;
 END$$
 
--- Час утримання збігається з reservationMinutes у src/server/modules/booking/expiry.mjs.
--- Дедлайн настає за 10 хвилин або на початку показу, якщо той почнеться раніше.
+
 CREATE EVENT IF NOT EXISTS sinema2_review.ev_expire_bookings
 ON SCHEDULE EVERY 1 MINUTE
 ON COMPLETION PRESERVE
@@ -141,7 +138,7 @@ BEGIN
             IF v_id IS NULL THEN LEAVE bookings_loop; END IF;
             SET v_after = v_id;
 
-            -- Порядок блокувань збігається з оплатою. Зайняті рядки перевіримо згодом.
+           
             START TRANSACTION;
             BEGIN
                 DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_start = NULL;

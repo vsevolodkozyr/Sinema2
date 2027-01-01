@@ -1,5 +1,4 @@
 -- Sinema2 | 03 | Демонстраційні дані для порожніх таблиць.
--- Створює дві демонстраційні ролі з відомими паролями. Тільки для локальної перевірки.
 USE sinema2_review;
 SET NAMES utf8mb4;
 SET SESSION time_zone = '+00:00';
@@ -25,7 +24,6 @@ BEGIN
     IF DATABASE() IS NULL OR DATABASE() <> 'sinema2_review' THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'DEMO_SCHEMA_REQUIRED';
     END IF;
-    -- Guard against accidental reruns and overwriting a populated database.
     IF EXISTS (SELECT 1 FROM age_rating) OR EXISTS (SELECT 1 FROM genre)
        OR EXISTS (SELECT 1 FROM movie) OR EXISTS (SELECT 1 FROM movie_genre)
        OR EXISTS (SELECT 1 FROM movie_country) OR EXISTS (SELECT 1 FROM movie_language)
@@ -40,7 +38,6 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'SEED_REQUIRES_EMPTY_REVIEW_DATABASE';
     END IF;
 
-    -- 1. Демонстраційні значення. Дати відносні, постери постачає локальний застосунок.
     INSERT INTO age_rating (age_rating_id, code) VALUES (1,'0+'), (2,'12+'), (3,'16+');
     INSERT INTO genre (genre_id,name) VALUES
         (1,'Adventure'), (2,'Animation'), (3,'Fantasy'), (4,'Science Fiction'), (5,'Action'), (6,'Drama');
@@ -72,7 +69,6 @@ BEGIN
     SELECT movie_id, 'en', 1 FROM movie
     UNION ALL SELECT movie_id, 'uk', 1 FROM movie WHERE movie_id >= 7;
 
-    -- 2. Reference data. IDs are explicit only for the initially empty tables.
     INSERT INTO screen_type (screen_type_id, name) VALUES
         (1, '2D'), (2, '3D'), (3, 'IMAX'), (4, '4DX'), (5, 'Dolby Cinema');
 
@@ -87,7 +83,6 @@ BEGIN
         (4, 'Senior', 'Senior concession'),
         (5, 'Discount', 'Other eligible concession');
 
-    -- 3. Fictional cinema locations; no real contact details.
     INSERT INTO cinema (cinema_id, location, name, address, phone, email, timezone, is_active) VALUES
         (1, 'Kyiv', 'Sinema City Center', 'Demo address 1, Kyiv', NULL, 'kyiv@example.test', 'Europe/Kyiv', 1),
         (2, 'Lviv', 'Sinema Old Town', 'Demo address 2, Lviv', NULL, 'lviv@example.test', 'Europe/Kyiv', 1),
@@ -105,8 +100,6 @@ BEGIN
         (7, 1, 'Hall 3', 'Closed for maintenance', 1, 0),
         (8, 5, 'Hall 1', 'Inactive cinema', 1, 0);
 
-    -- 4. Physical seats. Generate actual rows rather than storing capacity.
-    -- A last seat is disabled in every active hall; D1/D2 are accessible/companion.
     INSERT INTO seat (hall_id, row_label, seat_number, seat_type_id, is_active)
     SELECT h.hall_id, CHAR(64+r.n USING ascii), s.n,
         CASE WHEN r.n=4 AND s.n=1 THEN 4
@@ -127,11 +120,6 @@ BEGIN
     WHERE r.n <= h.rows_count AND s.n <= h.seats_per_row
     ORDER BY h.hall_id,r.n,s.n;
 
-    -- 5. Four scheduled showtimes per movie, in two different cinemas/halls.
-    -- All dates >= tomorrow UTC and >= the existing release_date.
-    -- Alternating date parity separates movies 1..6 from movies 7..9;
-    -- the two daily time windows are 11h apart, longer than the 600m duration cap.
-    -- Showtime IDs = movie_id*10+slot. Slots 1/2 morning, 3/4 evening.
     INSERT INTO showtime (showtime_id, movie_language_id, hall_id, starts_at, status)
     SELECT x.movie_id*10+p.slot,
         CASE WHEN p.slot>=3 THEN COALESCE(uk.movie_language_id,en.movie_language_id)
@@ -151,8 +139,6 @@ BEGIN
     ) p
     ORDER BY x.movie_id,p.slot;
 
-    -- Historical completed screenings with no sales: useful for zero-occupancy reports.
-    -- Separate date parity still prevents collisions. Only already-released movies.
     INSERT INTO showtime (showtime_id, movie_language_id, hall_id, starts_at, status)
     SELECT m.movie_id*10+5, ml.movie_language_id, 1+MOD(m.movie_id-1,6),
         TIMESTAMP(DATE_SUB(DATE(v_now), INTERVAL IF(m.movie_id<=6,2,3) DAY),'12:00:00'), 'Completed'
@@ -160,18 +146,16 @@ BEGIN
     WHERE m.movie_id BETWEEN 1 AND 9
       AND m.release_date <= DATE_SUB(DATE(v_now), INTERVAL IF(m.movie_id<=6,2,3) DAY);
 
-    -- One cancelled screening for admin status filters (never bookable).
+
     INSERT INTO showtime (showtime_id, movie_language_id, hall_id, starts_at, status)
     SELECT 16, movie_language_id, 1, TIMESTAMP(v_base, '15:00:00'), 'Cancelled'
     FROM movie_language WHERE movie_id=1 AND language_code='en';
 
-    -- Контрольна точка для ev_complete_showtimes. Сеанс закінчився вчора.
     INSERT INTO showtime (showtime_id, movie_language_id, hall_id, starts_at, status)
     SELECT 17, movie_language_id, 1, TIMESTAMP(DATE(v_now) - INTERVAL 1 DAY,'09:00:00'), 'Scheduled'
     FROM movie_language WHERE movie_id=1 AND language_code='en';
 
-    -- 6. Every active seat type in a screening's hall receives all 5 tariffs.
-    -- Demo USD amounts; the database itself has no currency column.
+
     INSERT INTO showtime_price (showtime_id,seat_type_id,category_id,price,service_fee)
     SELECT st.showtime_id, types.seat_type_id, tc.category_id,
         10.00 + CASE h.screen_type_id WHEN 2 THEN 2.00 WHEN 3 THEN 5.00
@@ -185,7 +169,6 @@ BEGIN
     JOIN (SELECT DISTINCT hall_id,seat_type_id FROM seat WHERE is_active=1) types ON types.hall_id=h.hall_id
     CROSS JOIN ticket_category tc;
 
-    -- 7. Only the two demo logins have credentials. The other users own historical data.
     INSERT INTO `user` (id, name, username, displayUsername, email, emailVerified, role, createdAt, updatedAt)
     VALUES
         (1,'Demo Admin','review_admin','review_admin','admin@example.test',1,'admin',v_now,v_now),
@@ -195,8 +178,7 @@ BEGIN
         (5,'Visitor C','visitor_c','visitor_c','c@example.test',1,'client',v_now,v_now),
         (6,'Visitor D','visitor_d','visitor_d','d@example.test',1,'client',v_now,v_now),
         (7,'Visitor E','visitor_e','visitor_e','e@example.test',1,'client',v_now,v_now);
-    -- Тестові хеші Better Auth для двох локальних облікових записів.
-    -- П'ять інших користувачів призначені для історії бронювань.
+
     INSERT INTO `account` (accountId, providerId, userId, password, createdAt, updatedAt)
     VALUES
         ('1', 'credential', 1,
@@ -204,10 +186,7 @@ BEGIN
         ('2', 'credential', 2,
          '84b62da6bf41bee7669811f1927448e6:10f88a9d2fb26d83eaf83df62e3e4b4cfce73882f1960d2e913e4c9714a40af4e335047b29776da0eb032d1473fb87657de9f5eecd0aa1e1c75d4f0f7a7ff812', v_now, v_now);
 
-    -- 8. Reservations. IDs: showtime_id*10 + booking ordinal.
-    -- Two paid groups on slot 1, one paid premium/recliner group on slot 3.
-    -- Slot 2 and slot 4 remain empty for availability and zero-sales tests.
-    -- Pending, Cancelled, Expired examples on movies 1,2,3 only.
+
     INSERT INTO booking (booking_id,user_id,showtime_id,contact_email,status,created_at)
     SELECT st.showtime_id*10+p.ordinal, u.id, st.showtime_id, u.email, 'Pending',
         CASE WHEN p.ordinal=5 THEN DATE_SUB(v_now,INTERVAL 1 DAY)
@@ -221,9 +200,6 @@ BEGIN
         OR (MOD(st.showtime_id,10)=3 AND p.ordinal=1)
     );
 
-    -- 9. One ticket per selected physical seat. Copy tariffs, never hard-code ticket prices.
-    -- Rows A/B sold, C pending, D cancelled, E expired; evening seats in rear row.
-    -- Disjoint physical seats for all bookings on any one screening.
     INSERT INTO ticket (category_id,seat_id,booking_id,service_fee,status,price)
     SELECT sp.category_id, s.seat_id, b.booking_id, sp.service_fee, 'Reserved', sp.price
     FROM booking b JOIN showtime st ON st.showtime_id=b.showtime_id
@@ -246,7 +222,7 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'SEED_EMPTY_BOOKING';
     END IF;
 
-    -- 10. Follow real lifecycle: booking becomes Paid BEFORE tickets become Active.
+
     SET SESSION sql_safe_updates = 0;
     UPDATE booking SET status='Paid' WHERE MOD(booking_id,10) IN (1,2);
     UPDATE ticket t JOIN booking b ON b.booking_id=t.booking_id
@@ -259,14 +235,13 @@ BEGIN
     SET t.status='Cancelled', t.deactivated_at=v_now
     WHERE b.status IN ('Cancelled','Expired');
 
-    -- Final integrity audit: no two blocking tickets for the same seat/showtime.
+
     IF EXISTS (SELECT 1 FROM ticket t JOIN booking b ON b.booking_id=t.booking_id
         WHERE t.status IN ('Active','Used') OR (t.status='Reserved' AND b.status='Pending')
         GROUP BY b.showtime_id,t.seat_id HAVING COUNT(*)>1) THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'SEED_DOUBLE_BOOKING';
     END IF;
 
-    -- The initial data must be complete before the transaction can commit.
     IF (SELECT COUNT(*) FROM `user`) <> 7 OR (SELECT COUNT(*) FROM `account`) <> 2
        OR (SELECT COUNT(*) FROM movie) <> 9 OR (SELECT COUNT(*) FROM seat) <> 566
        OR (SELECT COUNT(*) FROM showtime) <> 44 OR (SELECT COUNT(*) FROM showtime_price) <> 1100
